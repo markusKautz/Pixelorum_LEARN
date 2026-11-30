@@ -3,6 +3,7 @@
 use App\Enums\TeamRole;
 use App\Models\Membership;
 use App\Models\Team;
+use App\Models\TeamInvitation;
 use App\Models\User;
 use App\Notifications\Teams\TeamInvitation as TeamInvitationNotification;
 use Illuminate\Support\Facades\Notification;
@@ -22,6 +23,18 @@ test('the list shows only non-personal groups', function () {
 
     expect($ids)->toContain($group->id)
         ->and($component->instance()->groups->pluck('name')->all())->not->toContain('Persönliches Team');
+});
+
+test('the open invitations column counts only invitations that can still be accepted', function () {
+    $group = Team::factory()->create();
+
+    TeamInvitation::factory()->expiresIn(3)->create(['team_id' => $group->id]);
+    TeamInvitation::factory()->accepted()->create(['team_id' => $group->id]);
+    TeamInvitation::factory()->expired()->create(['team_id' => $group->id]);
+
+    $component = Livewire::actingAs($this->admin)->test('pages::admin.groups.index');
+
+    expect($component->instance()->groups->firstWhere('id', $group->id)->invitations_count)->toBe(1);
 });
 
 test('archiving a year is reversible and deletes nothing', function () {

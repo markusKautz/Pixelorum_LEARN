@@ -6,36 +6,50 @@ use App\Models\TeamInvitation;
 use Illuminate\Support\Facades\URL;
 
 /**
- * Das Zeilen-Shape des Aktivierungslink-Exports an einer Stelle.
+ * Die Aktivierungslinks einer Gruppe als CSV.
  *
  * Der Aktivierungslink ist keine Eigenheit der E-Mail: er entsteht auch dort
  * aus `URL::signedRoute('invitations.accept', …)`. Weil die CSV denselben Link
- * transportiert, wird er hier einmal gebaut und von Anhängen, Neu-Erzeugen und
- * Sammel-Import gemeinsam benutzt. Die Klasse formatiert nur, sie schreibt
- * nichts.
+ * transportiert, wird er hier einmal gebaut. Die Datei entsteht bei jedem
+ * Download neu aus der Datenbank und liegt nirgends auf der Platte (#32): Sie
+ * enthält gültige Zugangslinks, und eine dauerhafte Kopie wäre eine
+ * Passwortliste mehr.
  */
 class BuildInvitationCsv
 {
     /** Das Datumsformat, das der Admin auf Papier und in Excel liest. */
     public const DATE_FORMAT = 'd.m.Y H:i';
 
-    /** Die Spalte der eingeladenen Adresse. */
-    public const EMAIL_COLUMN = 1;
+    /** Trennzeichen und BOM sind auf das deutschsprachige Excel abgestimmt. */
+    public const SEPARATOR = ';';
 
-    /** Die Spalte mit dem Namen der einladenden Person. */
-    public const INVITED_BY_COLUMN = 7;
+    public const BOM = "\u{FEFF}";
+
+    /**
+     * BOM, Kopfzeile und je Einladung eine Zeile auf einen offenen Handle schreiben.
+     *
+     * @param  resource  $handle
+     * @param  iterable<TeamInvitation>  $invitations
+     */
+    public function write($handle, iterable $invitations): void
+    {
+        fwrite($handle, self::BOM);
+
+        $this->writeRow($handle, $this->header());
+
+        foreach ($invitations as $invitation) {
+            $this->writeRow($handle, $this->row($invitation));
+        }
+    }
 
     /**
      * Die Kopfzeile der Datei.
      *
-     * Die Statusspalte gibt es nur beim Neu-Erzeugen aus der Datenbank. Eine
-     * angehängte Zeile ist per Definition offen und wird nie wieder angefasst.
-     *
      * @return array<int, string>
      */
-    public function header(bool $withStatus = false): array
+    public function header(): array
     {
-        $header = [
+        return [
             __('Group'),
             __('Email'),
             __('Name'),
@@ -45,12 +59,6 @@ class BuildInvitationCsv
             __('Valid until'),
             __('Invited by'),
         ];
-
-        if ($withStatus) {
-            $header[] = __('Status');
-        }
-
-        return $header;
     }
 
     /**
@@ -58,11 +66,11 @@ class BuildInvitationCsv
      *
      * @return array<int, string>
      */
-    public function row(TeamInvitation $invitation, bool $withStatus = false): array
+    public function row(TeamInvitation $invitation): array
     {
         $invitation->loadMissing(['team', 'inviter']);
 
-        $row = [
+        return [
             $invitation->team->name,
             $invitation->email,
             $invitation->name ?? '',
@@ -72,12 +80,6 @@ class BuildInvitationCsv
             $invitation->expires_at?->format(self::DATE_FORMAT) ?? '',
             $invitation->inviter->name,
         ];
-
-        if ($withStatus) {
-            $row[] = $this->status($invitation);
-        }
-
-        return $row;
     }
 
     /**
@@ -93,14 +95,16 @@ class BuildInvitationCsv
     }
 
     /**
-     * Der Zustand einer Einladung für die Statusspalte.
+     * Eine Zeile im Excel-Dialekt schreiben.
+     *
+     * `escape: ''` schaltet die PHP-eigene Backslash-Sonderbehandlung ab, die
+     * mit RFC 4180 nichts zu tun hat und in Excel als Fremdkörper ankäme.
+     *
+     * @param  resource  $handle
+     * @param  array<int, string>  $row
      */
-    protected function status(TeamInvitation $invitation): string
+    protected function writeRow($handle, array $row): void
     {
-        return match (true) {
-            $invitation->isAccepted() => __('Accepted'),
-            $invitation->isExpired() => __('Expired'),
-            default => __('Open'),
-        };
+        fputcsv($handle, $row, separator: self::SEPARATOR, escape: '', eol: "\r\n");
     }
 }

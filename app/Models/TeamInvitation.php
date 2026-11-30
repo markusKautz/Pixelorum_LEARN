@@ -5,6 +5,8 @@ namespace App\Models;
 use App\Enums\TeamRole;
 use Database\Factories\TeamInvitationFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -102,6 +104,24 @@ class TeamInvitation extends Model
     public function isPending(): bool
     {
         return $this->accepted_at === null && ! $this->isExpired();
+    }
+
+    /**
+     * Scope a query to the invitations that can still be accepted.
+     *
+     * Dieselbe Grenze wie `isPending()`: Eine Einladung gilt bis einschließlich
+     * `expires_at`. Zähler, Listen, Download und die Prüfung auf doppelte
+     * Einladungen lesen sie hier, damit keine Stelle eine eigene Fassung führt.
+     *
+     * @param  Builder<TeamInvitation>  $query
+     */
+    #[Scope]
+    protected function pending(Builder $query): void
+    {
+        $query->whereNull('accepted_at')
+            ->where(fn (Builder $query) => $query
+                ->whereNull('expires_at')
+                ->orWhere('expires_at', '>=', now()));
     }
 
     /**

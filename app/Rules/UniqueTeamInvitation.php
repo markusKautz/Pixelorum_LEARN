@@ -38,11 +38,7 @@ class UniqueTeamInvitation implements ValidationRule
 
         $hasPendingInvitation = TeamInvitation::where('team_id', $this->team->id)
             ->where('email', $email)
-            ->whereNull('accepted_at')
-            ->where(function ($query) {
-                $query->whereNull('expires_at')
-                    ->orWhere('expires_at', '>', now());
-            })
+            ->pending()
             ->exists();
 
         if ($hasPendingInvitation) {

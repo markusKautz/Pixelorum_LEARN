@@ -31,11 +31,11 @@ nur, was für LEARN selbst wichtig ist. Alles Weitere steht in der
 
 ## Betrieb ohne Mailserver
 
-LEARN funktioniert vollständig ohne Mailserver. Jede Einladung schreibt ihren
-Aktivierungslink zusätzlich in eine CSV-Datei der Gruppe
-(`storage/app/private/invitations/`). Admins laden sie auf der Gruppenseite über
-„Aktivierungslinks“ herunter. Die Datei enthält gültige Zugangslinks und gehört
-nicht in ein unverschlüsseltes Backup.
+LEARN funktioniert vollständig ohne Mailserver. Admins laden die
+Aktivierungslinks der offenen Einladungen auf der Gruppenseite über
+„Aktivierungslinks“ als CSV-Datei herunter. LEARN erzeugt sie bei jedem Download
+aus der Datenbank und legt keine Kopie auf dem Server ab. Die Datei enthält
+gültige Zugangslinks.
 
 ## Bilder
 
@@ -48,7 +48,6 @@ Link `php artisan storage:link` oder eine entsprechende Regel im Webserver.
 | Befehl | Zweck |
 | --- | --- |
 | `lapp:make-admin` | Ersteinrichtung: ersten Admin anlegen; außerdem ein bestehendes Konto zum Admin machen. Weitere Admins entstehen im Adminbereich unter „Nutzer“ |
-| `lapp:invitations:export` | CSV-Datei mit den Aktivierungslinks einer Gruppe neu schreiben |
 | `lapp:content:validate --file=…` | Content-Datei prüfen wie der Upload |
 | `lapp:content:export` | Lernpfade als JSON oder ZIP exportieren (`--all`, `--dir=`) |
 | `lapp:content:validate` ohne `--file` | lokale Pipeline: alle Dateien samt Belegen prüfen |

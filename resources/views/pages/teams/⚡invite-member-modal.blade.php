@@ -1,6 +1,5 @@
 <?php
 
-use App\Actions\Teams\AppendInvitationToCsv;
 use App\Actions\Teams\SendInvitationNotification;
 use App\Concerns\ProfileValidationRules;
 use App\Enums\TeamRole;
@@ -42,10 +41,8 @@ new class extends Component {
         $this->roleSelectable = $roleSelectable;
     }
 
-    public function createInvitation(
-        AppendInvitationToCsv $appendToCsv,
-        SendInvitationNotification $sendNotification,
-    ): void {
+    public function createInvitation(SendInvitationNotification $sendNotification): void
+    {
         Gate::authorize('inviteMember', $this->team);
 
         $this->inviteName = trim($this->inviteName);
@@ -72,13 +69,11 @@ new class extends Component {
         ]);
 
         /*
-         * Reihenfolge mit Absicht: erst die Einladung, dann die CSV-Zeile, dann
-         * der Mailversuch. Die erste Instanz läuft lokal **ohne Mailserver** —
-         * dort ist die Datei der Zustellweg, und eine Transport-Exception darf
-         * die bereits gültige Einladung nicht mitreißen.
+         * Erst die Einladung, dann der Mailversuch. Die erste Instanz läuft
+         * lokal **ohne Mailserver**: Dort ist der Download der Aktivierungslinks
+         * der Zustellweg, und eine Transport-Exception darf die bereits gültige
+         * Einladung nicht mitreißen.
          */
-        $appendToCsv->handle($invitation);
-
         $sendNotification->handle($invitation);
 
         $this->reset('inviteEmail', 'inviteName', 'inviteRole');

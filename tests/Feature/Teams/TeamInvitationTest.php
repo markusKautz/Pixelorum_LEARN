@@ -6,7 +6,6 @@ use App\Models\TeamInvitation;
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Livewire\Livewire;
 
@@ -359,7 +358,6 @@ test('pending invitations modal redirects to a signed accept url', function () {
 
 test('invitations stay valid for thirty days so exported links survive until the first day of class', function () {
     Notification::fake();
-    Storage::fake('local');
 
     $owner = User::factory()->create();
     $team = Team::factory()->create();
@@ -378,8 +376,6 @@ test('invitations stay valid for thirty days so exported links survive until the
 });
 
 test('a failing mail transport does not undo the invitation', function () {
-    Storage::fake('local');
-
     Notification::shouldReceive('route')->andThrow(new RuntimeException('Connection refused'));
 
     $owner = User::factory()->create();
@@ -395,8 +391,6 @@ test('a failing mail transport does not undo the invitation', function () {
         ->assertHasNoErrors();
 
     $this->assertDatabaseHas('team_invitations', ['email' => 'invited@example.com']);
-
-    expect(Storage::disk('local')->files('invitations'))->toHaveCount(1);
 });
 
 test('an invitation stores a trimmed preset name', function () {
