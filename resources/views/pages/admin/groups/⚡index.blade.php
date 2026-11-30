@@ -45,7 +45,7 @@ new class extends Component {
     {
         return Team::query()
             ->groups()
-            ->withCount(['apprentices', 'invitations'])
+            ->withCount(['apprentices', 'invitations' => fn ($query) => $query->pending()])
             // Archivierte Gruppen nach unten, laufende zuerst. Die Sortierung
             // läuft über einen CASE und nicht über `orderBy('archived_at')`:
             // SQLite sortiert NULL nach vorne, PostgreSQL nach hinten (siehe

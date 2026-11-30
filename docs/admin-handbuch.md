@@ -38,16 +38,17 @@ Passwort und kann den Namen im Profil nicht selbst ändern; das steuerst du unte
 Adresse schon ein Konto, bleibt dessen Name unverändert. Ein Link gilt **30 Tage**;
 abgelaufene Einladungen löscht LEARN einmal täglich.
 
-**Ohne Mailserver** lädst du mit **„Aktivierungslinks“** eine CSV-Datei mit allen
+**Ohne Mailserver** lädst du mit **„Aktivierungslinks“** eine CSV-Datei mit den
 Links der Gruppe herunter und verteilst sie selbst. Sie enthält auch die Namen.
-Die Datei enthält gültige
+LEARN erzeugt die Datei bei jedem Download neu, und zwar nur aus den offenen
+Einladungen: Angenommene, abgelaufene und zurückgezogene fehlen, ohne offene
+Einladungen enthält sie nur die Kopfzeile. Die Datei enthält gültige
 Zugangslinks: Behandle sie wie eine Passwortliste, gib allen nur ihren eigenen
-Link und lösche Kopien und Ausdrucke, sobald alle aktiviert sind. Die Datei lässt
-sich mit `php artisan lapp:invitations:export` neu schreiben. Wird ein Konto
-gelöscht, verschwinden seine Zeilen aus diesen Dateien.
+Link und lösche Kopien und Ausdrucke, sobald alle aktiviert sind.
 
-Unter „Offene Einladungen“ ziehst du eine Einladung mit „Einladung zurückziehen“
-zurück.
+Unter „Offene Einladungen“ stehen nur Einladungen, die noch angenommen werden
+können; dieselbe Zahl zeigt die Gruppenübersicht. Mit „Einladung zurückziehen“
+ziehst du eine Einladung zurück, ihr Link führt danach ins Leere.
 
 ### Gruppe pflegen
 

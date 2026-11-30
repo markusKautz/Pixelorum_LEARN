@@ -160,21 +160,30 @@ test('an apprentice cannot delete a group', function () {
     $this->assertDatabaseHas('teams', ['id' => $group->id]);
 });
 
-test('an expired invitation is marked as expired instead of claiming a future date', function () {
+test('only invitations that can still be accepted are listed as open', function () {
     $group = Team::factory()->create();
 
+    TeamInvitation::factory()->expiresIn(3)->create([
+        'team_id' => $group->id,
+        'invited_by' => $this->admin->id,
+        'email' => 'offen@example.test',
+    ]);
     TeamInvitation::factory()->expired()->create([
         'team_id' => $group->id,
         'invited_by' => $this->admin->id,
         'email' => 'abgelaufen@example.test',
     ]);
+    TeamInvitation::factory()->accepted()->create([
+        'team_id' => $group->id,
+        'invited_by' => $this->admin->id,
+        'email' => 'angenommen@example.test',
+    ]);
 
-    $component = Livewire::actingAs($this->admin)
-        ->test('pages::admin.groups.show', ['team' => $group]);
-
-    $component->assertSee('data-test="invitation-expired-badge"', escape: false)
-        ->assertSee('Abgelaufen vor')
-        ->assertDontSee('Läuft ab vor');
+    Livewire::actingAs($this->admin)
+        ->test('pages::admin.groups.show', ['team' => $group])
+        ->assertSee('offen@example.test')
+        ->assertDontSee('abgelaufen@example.test')
+        ->assertDontSee('angenommen@example.test');
 });
 
 test('a pending invitation still reads as expiring in the future', function () {
@@ -187,6 +196,5 @@ test('a pending invitation still reads as expiring in the future', function () {
 
     Livewire::actingAs($this->admin)
         ->test('pages::admin.groups.show', ['team' => $group])
-        ->assertDontSee('data-test="invitation-expired-badge"', escape: false)
         ->assertSee('Läuft ab in');
 });

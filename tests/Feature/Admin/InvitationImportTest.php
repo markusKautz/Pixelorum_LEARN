@@ -1,6 +1,5 @@
 <?php
 
-use App\Actions\Teams\AppendInvitationToCsv;
 use App\Actions\Teams\ParseInvitationImport;
 use App\Enums\InvitationImportStatus;
 use App\Models\Team;
@@ -143,7 +142,7 @@ test('the upload alone creates no invitation', function () {
     expect(TeamInvitation::count())->toBe(0);
 });
 
-test('importing invites every valid line and writes it to the csv', function () {
+test('importing invites every valid line', function () {
     Livewire::actingAs($this->admin)
         ->test('pages::admin.groups.import-invitations-modal', ['team' => $this->group])
         ->set('file', UploadedFile::fake()->createWithContent('liste.csv', "E-Mail\nanna@example.at\nben@example.at\nclara@example.at"))
@@ -152,10 +151,6 @@ test('importing invites every valid line and writes it to the csv', function () 
         ->assertHasNoErrors();
 
     expect(TeamInvitation::where('team_id', $this->group->id)->count())->toBe(3);
-
-    $file = Storage::disk('local')->get(app(AppendInvitationToCsv::class)->pathFor($this->group));
-
-    expect(substr_count($file, '@example.at'))->toBe(3);
 });
 
 test('broken lines are skipped without blocking the valid ones', function () {

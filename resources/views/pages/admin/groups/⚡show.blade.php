@@ -192,7 +192,7 @@ new class extends Component {
     public function pendingInvitations(): Collection
     {
         return $this->team->invitations()
-            ->whereNull('accepted_at')
+            ->pending()
             ->latest()
             ->get();
     }
@@ -377,20 +377,11 @@ new class extends Component {
                                     @if ($invitation->name !== null)
                                         <span class="text-sm text-zinc-500 dark:text-zinc-400" data-test="invitation-name">{{ $invitation->name }}</span>
                                     @endif
-
-                                    @if ($invitation->isExpired())
-                                        <flux:badge size="sm" color="amber" data-test="invitation-expired-badge">
-                                            {{ __('Expired') }}
-                                        </flux:badge>
-                                    @endif
                                 </div>
                                 <flux:text class="text-sm text-zinc-500 dark:text-zinc-400">
-                                    {{-- Ohne die Verzweigung stand hier „Läuft ab vor 3 Tagen":
-                                         `diffForHumans()` formuliert Vergangenheit selbst, das
-                                         Label unterstellte aber Zukunft (S5.7.6). --}}
-                                    @if ($invitation->isExpired())
-                                        {{ __('Expired :time', ['time' => $invitation->expires_at->diffForHumans()]) }}
-                                    @elseif ($invitation->expires_at)
+                                    {{-- Abgelaufene Einladungen filtert `pendingInvitations()` heraus (#32),
+                                         `expires_at` liegt hier also nie in der Vergangenheit. --}}
+                                    @if ($invitation->expires_at)
                                         {{ __('Expires :time', ['time' => $invitation->expires_at->diffForHumans()]) }}
                                     @else
                                         {{ $invitation->role->label() }}

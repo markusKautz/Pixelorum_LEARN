@@ -12,8 +12,8 @@ use Throwable;
  * Verschickt die Einladungsmail, ohne den Vorgang daran scheitern zu lassen.
  *
  * Die erste Instanz läuft lokal ohne Mailserver. Die Einladung ist zu diesem
- * Zeitpunkt bereits gespeichert und die CSV-Zeile geschrieben, der Link also
- * vollständig nutzbar. Ein fehlgeschlagener Transport ist damit eine Randnotiz
+ * Zeitpunkt bereits gespeichert und ihr Link über den Download der
+ * Aktivierungslinks vollständig nutzbar. Ein fehlgeschlagener Transport ist damit eine Randnotiz
  * und kein Grund, dem Admin einen Fehler zu zeigen und ihn den Vorgang
  * wiederholen zu lassen.
  */

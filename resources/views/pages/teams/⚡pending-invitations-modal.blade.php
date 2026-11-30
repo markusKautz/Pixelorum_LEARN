@@ -27,10 +27,7 @@ new class extends Component {
         return TeamInvitation::query()
             ->with(['inviter', 'team'])
             ->where('email', Auth::user()->email)
-            ->whereNull('accepted_at')
-            ->where(fn ($query) => $query
-                ->whereNull('expires_at')
-                ->orWhere('expires_at', '>=', now()))
+            ->pending()
             ->latest()
             ->get()
             ->map(fn (TeamInvitation $invitation) => [

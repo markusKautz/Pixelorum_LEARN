@@ -20,10 +20,7 @@ use Illuminate\Support\Facades\DB;
  */
 class ImportInvitations
 {
-    public function __construct(
-        protected AppendInvitationToCsv $appendToCsv,
-        protected SendInvitationNotification $sendNotification,
-    ) {}
+    public function __construct(protected SendInvitationNotification $sendNotification) {}
 
     /**
      * @param  Collection<int, array{email: string, name: string|null, status: InvitationImportStatus}>  $rows
@@ -45,8 +42,6 @@ class ImportInvitations
 
                 $invitation->setRelation('team', $team);
 
-                $this->appendToCsv->handle($invitation);
-
                 return $invitation;
             });
         });
@@ -54,7 +49,8 @@ class ImportInvitations
         /*
          * Der Mailversuch steht außerhalb der Transaktion: er darf weder etwas
          * zurückrollen noch die Sperren länger halten als nötig. Ohne
-         * Mailserver ist die CSV ohnehin der Zustellweg.
+         * Mailserver ist der Download der Aktivierungslinks ohnehin der
+         * Zustellweg.
          */
         $invitations->each(fn (TeamInvitation $invitation) => $this->sendNotification->handle($invitation));
 
