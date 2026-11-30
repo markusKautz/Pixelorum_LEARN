@@ -23,6 +23,9 @@ new class extends Component {
 
     public string $search = '';
 
+    /** Nur Fragen mit offenen Meldungen (#24). */
+    public bool $withOpenReports = false;
+
     public string $sortBy = 'id';
 
     public string $sortDirection = 'desc';
@@ -71,6 +74,11 @@ new class extends Component {
         $this->resetPage();
     }
 
+    public function updatedWithOpenReports(): void
+    {
+        $this->resetPage();
+    }
+
     public function deleteQuestion(int $questionId): void
     {
         Gate::authorize('admin');
@@ -98,10 +106,14 @@ new class extends Component {
             // Nur redaktionelle Quizze: „steckt in N Quizzen" soll dem
             // Admin die Wiederverwendung zeigen, nicht mitzählen, wie oft
             // die Frage in einer Übungssitzung gezogen wurde (Sprint 5.5).
-            ->withCount(['quizzes' => fn (Builder $query) => $query->editorial()])
+            ->withCount([
+                'quizzes' => fn (Builder $query) => $query->editorial(),
+                'reports as open_reports_count' => fn (Builder $query) => $query->open(),
+            ])
             ->forPath(filled($this->pathFilter) ? (int) $this->pathFilter : null)
             ->forLesson($this->lessonFilter)
             ->search($this->search)
+            ->when($this->withOpenReports, fn (Builder $query) => $query->whereHas('reports', fn (Builder $query) => $query->open()))
             ->orderBy($this->sortBy, $this->sortDirection)
             // Ohne eindeutigen Zweitschlüssel würden Fragen mit gleicher
             // Quiz-Anzahl über die Seitengrenzen springen oder doppelt erscheinen
@@ -163,7 +175,7 @@ new class extends Component {
         </flux:button>
     </div>
 
-    <div class="grid gap-4 sm:grid-cols-3">
+    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <flux:select wire:model.live="pathFilter" :label="__('Learning path')" data-test="filter-path-select">
             <flux:select.option value="">{{ __('All paths') }}</flux:select.option>
             @foreach ($this->paths as $path)
@@ -197,6 +209,14 @@ new class extends Component {
             icon="magnifying-glass"
             data-test="filter-search-input"
         />
+
+        <div class="flex items-end pb-2">
+            <flux:switch
+                wire:model.live="withOpenReports"
+                :label="__('With open reports')"
+                data-test="filter-reports-switch"
+            />
+        </div>
     </div>
 
     <flux:table :paginate="$this->questions" data-test="questions-table">
@@ -225,6 +245,13 @@ new class extends Component {
                     <flux:table.cell>
                         <div class="flex flex-wrap items-center gap-1">
                             <flux:badge size="sm" color="zinc">{{ $question->type->label() }}</flux:badge>
+                            @if ($question->open_reports_count > 0)
+                                <a href="{{ route('admin.questions.edit', $question) }}" wire:navigate data-test="question-reports-badge">
+                                    <flux:badge size="sm" color="red" icon="flag">
+                                        {{ trans_choice('{1} :count report|[2,*] :count reports', $question->open_reports_count, ['count' => $question->open_reports_count]) }}
+                                    </flux:badge>
+                                </a>
+                            @endif
                             @if ($question->lesson_id !== null)
                                 <flux:badge size="sm" color="indigo" class="max-w-3xs" data-test="lesson-check-badge">
                                     <span class="truncate">{{ __('Check: :lesson', ['lesson' => $question->lesson?->title]) }}</span>

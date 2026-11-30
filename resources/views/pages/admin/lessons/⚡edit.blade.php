@@ -154,7 +154,18 @@ new class extends Component {
     #[Computed]
     public function blocks(): Collection
     {
-        return $this->lesson->blocks()->get();
+        return $this->lesson->blocks()
+            ->withCount(['reports as open_reports_count' => fn ($query) => $query->open()])
+            ->get();
+    }
+
+    /**
+     * Status einer Meldung im Flyout geändert: Badges neu zählen (#24).
+     */
+    #[On('problem-reports-updated')]
+    public function refreshReportCounts(): void
+    {
+        unset($this->blocks);
     }
 
     /**
@@ -199,9 +210,22 @@ new class extends Component {
         </flux:button>
     </div>
 
-    <div>
-        <flux:heading size="xl">{{ $lesson->title }}</flux:heading>
-        <flux:subheading>{{ __('Edit the lesson details and its content blocks.') }}</flux:subheading>
+    <div class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+            <flux:heading size="xl">{{ $lesson->title }}</flux:heading>
+            <flux:subheading>{{ __('Edit the lesson details and its content blocks.') }}</flux:subheading>
+        </div>
+
+        {{-- Alle Meldungen der Lektion, gruppiert nach Block (#24, M12). --}}
+        @php($openReports = $this->blocks->sum('open_reports_count'))
+        <flux:button
+            size="sm"
+            icon="flag"
+            wire:click="$dispatch('show-problem-reports')"
+            data-test="lesson-reports-button"
+        >
+            {{ __('Reports (:count)', ['count' => $openReports]) }}
+        </flux:button>
     </div>
 
     <form wire:submit="saveDetails" class="space-y-6 rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-900">
@@ -240,6 +264,7 @@ new class extends Component {
                     wire:key="block-{{ $block->id }}"
                     wire:sort:item="{{ $block->id }}"
                     class="group/block relative rounded-lg border border-zinc-200 bg-white dark:border-zinc-700 dark:bg-zinc-900"
+                    id="block-card-{{ $block->id }}"
                     data-test="block-card"
                 >
                     <div class="flex items-center justify-between border-b border-zinc-200 px-4 py-2 dark:border-zinc-700">
@@ -248,6 +273,18 @@ new class extends Component {
                                 <flux:icon name="bars-3" variant="mini" class="text-zinc-400" />
                             </div>
                             <flux:badge size="sm" color="zinc">{{ $block->type->label() }}</flux:badge>
+                            @if ($block->open_reports_count > 0)
+                                <button
+                                    type="button"
+                                    wire:click="$dispatch('show-problem-reports', { block: {{ $block->id }} })"
+                                    class="rounded-md focus-visible:outline-2 focus-visible:outline-offset-2"
+                                    data-test="block-reports-badge"
+                                >
+                                    <flux:badge size="sm" color="red" icon="flag">
+                                        {{ trans_choice('{1} :count report|[2,*] :count reports', $block->open_reports_count, ['count' => $block->open_reports_count]) }}
+                                    </flux:badge>
+                                </button>
+                            @endif
                             @unless ($block->isComplete())
                                 <flux:badge size="sm" color="amber" data-test="block-incomplete-badge">
                                     {{ __('Incomplete') }}
@@ -335,4 +372,6 @@ new class extends Component {
             </form>
         </flux:modal>
     @endforeach
+
+    <livewire:admin.problem-reports :lesson="$lesson" />
 </section>

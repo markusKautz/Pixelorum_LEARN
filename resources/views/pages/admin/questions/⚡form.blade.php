@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\On;
 use Livewire\Component;
 
 new class extends Component {
@@ -349,6 +350,21 @@ new class extends Component {
         return $this->question?->quizzes()->count() ?? 0;
     }
 
+    /**
+     * Offene Meldungen zu dieser Frage (#24, M13).
+     */
+    #[Computed]
+    public function openReportsCount(): int
+    {
+        return $this->question?->reports()->open()->count() ?? 0;
+    }
+
+    #[On('problem-reports-updated')]
+    public function refreshReportCount(): void
+    {
+        unset($this->openReportsCount);
+    }
+
     public function deleteQuestion(): void
     {
         Gate::authorize('admin');
@@ -393,6 +409,23 @@ new class extends Component {
         </flux:heading>
 
         <div class="flex items-center gap-2">
+            @if ($question !== null && $this->openReportsCount > 0)
+                <button
+                    type="button"
+                    wire:click="$dispatch('show-problem-reports')"
+                    class="rounded-md focus-visible:outline-2 focus-visible:outline-offset-2"
+                    data-test="question-reports-badge"
+                >
+                    <flux:badge size="sm" color="red" icon="flag">
+                        {{ trans_choice('{1} :count report|[2,*] :count reports', $this->openReportsCount, ['count' => $this->openReportsCount]) }}
+                    </flux:badge>
+                </button>
+            @elseif ($question !== null)
+                <flux:tooltip :content="__('Reports')">
+                    <flux:button variant="ghost" icon="flag" wire:click="$dispatch('show-problem-reports')" data-test="question-reports-button" />
+                </flux:tooltip>
+            @endif
+
             {{-- Außerhalb des Formulars, deshalb über das form-Attribut verbunden. --}}
             <flux:tooltip :content="__('Save')">
                 <flux:button variant="ghost" icon="save" type="submit" form="question-form" data-test="question-save-icon-button" />
@@ -540,5 +573,7 @@ new class extends Component {
                 </div>
             </form>
         </flux:modal>
+
+        <livewire:admin.problem-reports :question="$question" />
     @endif
 </section>

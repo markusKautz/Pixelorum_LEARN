@@ -3,10 +3,12 @@
 use App\Enums\PathStatus;
 use App\Enums\QuizKind;
 use App\Models\LearningPath;
+use App\Models\ProblemReport;
 use App\Models\Quiz;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
@@ -126,6 +128,15 @@ new class extends Component {
             ->editorial()
             ->with(['learningPath', 'teams'])
             ->withCount(['questions', 'attempts'])
+            // Offene Meldungen zu den Fragen des Quiz (#24). Die Frage hängt
+            // über die Pivot-Tabelle am Quiz, eine Relation dafür gibt es nicht.
+            ->addSelect(['open_reports_count' => ProblemReport::query()
+                ->selectRaw('count(*)')
+                ->open()
+                ->whereIn('question_id', DB::table('quiz_questions')
+                    ->select('question_id')
+                    ->whereColumn('quiz_questions.quiz_id', 'quizzes.id')),
+            ])
             ->latest('id')
             ->get();
     }
@@ -181,6 +192,11 @@ new class extends Component {
                 <flux:table.row :key="$quiz->id" data-test="quiz-row">
                     <flux:table.cell variant="strong">
                         <span class="block max-w-xs truncate" title="{{ $quiz->title }}">{{ $quiz->title }}</span>
+                        @if ($quiz->open_reports_count > 0)
+                            <flux:badge size="sm" color="red" icon="flag" class="mt-1" data-test="quiz-reports-badge">
+                                {{ trans_choice('{1} :count report|[2,*] :count reports', $quiz->open_reports_count, ['count' => $quiz->open_reports_count]) }}
+                            </flux:badge>
+                        @endif
                     </flux:table.cell>
                     <flux:table.cell>
                         <flux:badge size="sm" :color="$quiz->kind === QuizKind::PathFinal ? 'indigo' : 'zinc'">

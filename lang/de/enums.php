@@ -53,4 +53,24 @@ return [
         'completed' => 'Abgeschlossen',
     ],
 
+    'report_category' => [
+        'factually_wrong' => 'Fachlich falsch',
+        'unclear' => 'Unverständlich',
+        'display_broken' => 'Darstellung fehlerhaft',
+        'ambiguous' => 'Mehrdeutig',
+        'wrong_solution' => 'Lösung falsch',
+    ],
+
+    'report_status' => [
+        'open' => 'Offen',
+        'resolved' => 'Erledigt',
+        'dismissed' => 'Nicht relevant',
+    ],
+
+    'report_context' => [
+        'lesson' => 'Lektion',
+        'practice' => 'Übung',
+        'quiz' => 'Quiz',
+    ],
+
 ];

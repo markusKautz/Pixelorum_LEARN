@@ -23,6 +23,7 @@ mitarbeiten. Das vollständige Schema steht in `database/migrations`, die Modell
 | Beleg | Spalte `source_reference` | An Lektion und Frage: Liste aus `source_id` und genau einer Fundstelle (`page`, `slide` oder `section`). |
 | Gruppe | `Team` | Eine Lerngruppe; Teilnehmer_innen gehören genau einer an. Mitgliedschaft über `Membership` (`team_members`). |
 | Einladung | `TeamInvitation` | Offene Einladung in eine Gruppe, gültig 30 Tage. |
+| Meldung | `ProblemReport` | Anonyme Rückmeldung von Teilnehmer_innen zu genau einem Block oder einer Frage, mit Kategorie (`ReportCategory`), optionalem Text, bei Fragen dem Ort (`ReportContext`) und einem Status (`ReportStatus`: offen, erledigt, nicht relevant). |
 
 Quizarten (`QuizKind`):
 
@@ -53,6 +54,9 @@ erDiagram
     teams ||--o{ team_members : hat
     users ||--o{ team_members : ist
     teams ||--o{ team_invitations : hat
+    lesson_blocks ||--o{ problem_reports : gemeldet
+    questions ||--o{ problem_reports : gemeldet
+    learning_paths |o--o{ problem_reports : zaehlt
 ```
 
 Die Belege verweisen über `source_id` auf `content_sources`, ohne Fremdschlüssel,
@@ -104,7 +108,9 @@ nicht, sondern speist nur den Hinweis „Seit Freigabe geändert“.
 | Der Content-Import legt nur an; ein vorhandener Slug ergibt eine Kopie. Status und Freigabe setzt der Import selbst auf nicht sichtbar und ungeprüft, Gruppen weist er keine zu. | `ImportLearningPath::create()` |
 | Reihenfolge-Änderungen an Pfaden laufen unter einem gemeinsamen Lock. | `ImportLearningPath::ORDER_LOCK` |
 | Ein Admin löscht in der Nutzerliste nicht sein eigenes Konto. Der letzte Admin lässt sich weder dort noch über die Selbstlöschung löschen; die verbindliche Prüfung sperrt die Admin-Zeilen in der Transaktion. | `User::isDeletableBy()`, `DeleteUser` |
-| Gespeichert werden nur Lernergebnisse, kein Nutzungsverhalten. | `.ai/rules/app.md` |
+| Gespeichert werden nur Lernergebnisse, kein Nutzungsverhalten. Ausnahme mit Freigabe: Meldungen, die Teilnehmer_innen selbst abschicken. | `.ai/rules/app.md` |
+| Meldungen sind anonym: `problem_reports` hat keine Spalte für Person oder Gruppe. Genau eines von Block und Frage ist gesetzt; Kategorie, Zugriff, Schalter `feedback_enabled` und Rate-Limit (10 je Stunde und Person, nur im Cache) prüft der Server. Admins melden nicht. | `SubmitProblemReport` |
+| Meldungen verschwinden mit ihrem Block, ihrer Frage oder dem endgültig gelöschten Pfad. | Fremdschlüssel `cascadeOnDelete` |
 
 ## Content-Format und Schema-Version
 

@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Support\Carbon;
 
 /**
@@ -89,5 +90,25 @@ class Lesson extends Model
         return [
             'source_reference' => 'array',
         ];
+    }
+
+    /**
+     * Get the problem reports about this lesson's blocks (#24).
+     *
+     * @return HasManyThrough<ProblemReport, LessonBlock, $this>
+     */
+    public function blockReports(): HasManyThrough
+    {
+        return $this->hasManyThrough(ProblemReport::class, LessonBlock::class);
+    }
+
+    /**
+     * Get the problem reports about this lesson's inline checks (#24).
+     *
+     * @return HasManyThrough<ProblemReport, Question, $this>
+     */
+    public function questionReports(): HasManyThrough
+    {
+        return $this->hasManyThrough(ProblemReport::class, Question::class);
     }
 }

@@ -24,6 +24,9 @@ new class extends Component {
             <flux:text>
                 {{ __(':app is meant to support learning, not to monitor it: it stores what you have learned, not where you click.', ['app' => config('app.name')]) }}
             </flux:text>
+            <flux:text data-test="about-reports">
+                {{ __('When you report a problem with a section or a question, the report is saved without your name and without your group. It is deleted together with the section or question. Please do not write personal details into the message.') }}
+            </flux:text>
         </div>
     </div>
 

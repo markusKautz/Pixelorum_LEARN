@@ -34,6 +34,7 @@ use Illuminate\Support\Str;
  * @property string|null $difficulty
  * @property int|null $estimated_minutes
  * @property int $pass_threshold
+ * @property bool $feedback_enabled
  * @property PathStatus $status
  * @property ReviewStatus $review_status
  * @property Carbon|null $verified_at
@@ -59,6 +60,7 @@ use Illuminate\Support\Str;
     'difficulty',
     'estimated_minutes',
     'pass_threshold',
+    'feedback_enabled',
     'status',
     'review_status',
 ])]
@@ -88,7 +90,7 @@ class LearningPath extends Model
      *
      * @var list<string>
      */
-    public const WORKFLOW_ATTRIBUTES = ['status', 'review_status', 'verified_at', 'verified_by'];
+    public const WORKFLOW_ATTRIBUTES = ['status', 'review_status', 'verified_at', 'verified_by', 'feedback_enabled'];
 
     /**
      * Spiegelt die DB-Defaults, damit die Enum-Casts auch auf frisch
@@ -101,6 +103,7 @@ class LearningPath extends Model
         'objectives' => '[]',
         'position' => 0,
         'pass_threshold' => 80,
+        'feedback_enabled' => true,
         'status' => PathStatus::Draft->value,
         'review_status' => ReviewStatus::Unreviewed->value,
     ];
@@ -394,6 +397,7 @@ class LearningPath extends Model
             'status' => PathStatus::class,
             'review_status' => ReviewStatus::class,
             'verified_at' => 'datetime',
+            'feedback_enabled' => 'boolean',
         ];
     }
 
@@ -403,5 +407,15 @@ class LearningPath extends Model
     public function getRouteKeyName(): string
     {
         return 'slug';
+    }
+
+    /**
+     * Get the problem reports about this path's content (#24).
+     *
+     * @return HasMany<ProblemReport, $this>
+     */
+    public function reports(): HasMany
+    {
+        return $this->hasMany(ProblemReport::class);
     }
 }
