@@ -19,10 +19,15 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Url;
 use Livewire\Component;
 
 new class extends Component {
     public string $title = '';
+
+    /** Suchbegriff über Titel, Slug und Zusammenfassung (#26). */
+    #[Url(as: 'q', except: '')]
+    public string $search = '';
 
     /** @var list<string> */
     public array $exportWarnings = [];
@@ -66,6 +71,16 @@ new class extends Component {
         $path = LearningPath::findOrFail($pathId);
 
         Gate::authorize('update', $path);
+
+        /*
+         * Bei aktiver Suche meldet `wire:sort` den Platz innerhalb der Treffer,
+         * `ReorderToPosition` rechnet aber mit der ganzen Liste. Der Pfad landete
+         * an einer falschen Stelle. Die Oberfläche bietet das Ziehen dann nicht
+         * an; diese Prüfung fängt Requests ab, die an ihr vorbeigehen.
+         */
+        if ($this->isSearching()) {
+            return;
+        }
 
         $this->withOrderLock(fn () => LearningPath::withoutTimestamps(
             fn () => $reorderToPosition->handle(LearningPath::query(), $path, $position),
@@ -222,10 +237,23 @@ new class extends Component {
         // vier Aggregate je Zeile. Vorgeladen sind sie Subselects derselben
         // Abfrage; ohne den Scope holt sie jede Zeile einzeln nach.
         return LearningPath::query()
+            ->when($this->isSearching(), function (Builder $query): void {
+                $term = '%'.addcslashes(trim($this->search), '%_\\').'%';
+
+                $query->where(fn (Builder $query) => $query
+                    ->whereLike('title', $term)
+                    ->orWhereLike('slug', $term)
+                    ->orWhereLike('summary', $term));
+            })
             ->withCount(['lessons', 'questions', 'quizzes', 'teams'])
             ->withContentTimestamps()
             ->orderBy('position')
             ->get();
+    }
+
+    public function isSearching(): bool
+    {
+        return trim($this->search) !== '';
     }
 
     /**
@@ -316,6 +344,24 @@ new class extends Component {
         </div>
     </div>
 
+    <div class="grid gap-4 sm:grid-cols-3">
+        <flux:input
+            wire:model.live.debounce.300ms="search"
+            :label="__('Search')"
+            :placeholder="__('Title or summary …')"
+            icon="magnifying-glass"
+            clearable
+            data-test="path-search-input"
+        />
+    </div>
+
+    @if ($this->isSearching())
+        <flux:text class="text-sm" data-test="path-sort-hint">{{ __('Clear the search to change the order.') }}</flux:text>
+    @endif
+
+    {{-- Bei aktiver Suche ohne `wire:sort`, siehe `sortPaths()`. --}}
+    @php($sortable = new Illuminate\View\ComponentAttributeBag($this->isSearching() ? [] : ['wire:sort' => 'sortPaths']))
+
     <flux:table data-test="paths-table">
         <flux:table.columns>
             <flux:table.column></flux:table.column>
@@ -328,13 +374,15 @@ new class extends Component {
             <flux:table.column></flux:table.column>
         </flux:table.columns>
 
-        <flux:table.rows wire:sort="sortPaths">
+        <flux:table.rows :attributes="$sortable">
             @forelse ($this->paths as $path)
                 <flux:table.row :key="$path->id" wire:sort:item="{{ $path->id }}" data-test="path-row">
                     <flux:table.cell class="w-10">
-                        <div wire:sort:handle class="cursor-grab">
-                            <flux:icon name="bars-3" variant="mini" class="text-zinc-400" />
-                        </div>
+                        @unless ($this->isSearching())
+                            <div wire:sort:handle class="cursor-grab">
+                                <flux:icon name="bars-3" variant="mini" class="text-zinc-400" />
+                            </div>
+                        @endunless
                     </flux:table.cell>
                     <flux:table.cell variant="strong">
                         <span class="block max-w-xs truncate" title="{{ $path->title }}">{{ $path->title }}</span>
@@ -452,7 +500,7 @@ new class extends Component {
             @empty
                 <flux:table.row>
                     <flux:table.cell colspan="8" class="py-8 text-center text-zinc-500 dark:text-zinc-400">
-                        {{ __('No learning paths yet.') }}
+                        {{ $this->isSearching() ? __('No learning paths found.') : __('No learning paths yet.') }}
                     </flux:table.cell>
                 </flux:table.row>
             @endforelse

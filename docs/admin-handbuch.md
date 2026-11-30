@@ -140,7 +140,11 @@ Unter „Fragen“ liegt der **Fragen-Pool**. Eine Frage mit Lektion ist ein
 Antworten, Wahr oder Falsch. Jede Frage braucht eine Begründung, die Teilnehmer_innen nach
 einer falschen Antwort sehen.
 
-Die Reihenfolge der Pfade änderst du in der Liste „Lernpfade“ per Ziehen.
+Die Reihenfolge der Pfade änderst du in der Liste „Lernpfade“ per Ziehen. Das
+Suchfeld über der Liste filtert nach Titel und Zusammenfassung, ohne auf
+Groß- und Kleinschreibung zu achten. Der Suchbegriff steht in der Adresse und
+bleibt beim Neuladen erhalten. Solange gesucht wird, lässt sich die Reihenfolge
+nicht ändern; der Papierkorb wird nicht mitgefiltert.
 
 ## Quizze
 
