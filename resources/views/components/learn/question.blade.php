@@ -21,10 +21,14 @@
     'revealCorrect' => false,
     'number' => null,
     'total' => null,
+    'report' => null,
 ])
 
 @php
     $isMultiple = $question->type === App\Enums\QuestionType::Multiple;
+
+    // `$report` ist null, wenn nicht gemeldet werden darf, sonst der Kontext
+    // für das Melde-Icon: ['context' => …, 'quiz' => Quiz-ID oder null] (#24).
 
     // Ohne $model hängt die Darstellung an keinem Livewire-Zustand (die
     // Ergebnisliste zeigt vergangene Antworten) — dann markiert $selected.
@@ -38,19 +42,25 @@
 @endphp
 
 <div class="space-y-4" data-test="learn-question" data-question-id="{{ $question->id }}">
-    <div>
-        @if ($number !== null && $total !== null)
-            <flux:text class="text-sm text-zinc-500 dark:text-zinc-400">
-                {{ __('Question :number of :total', ['number' => $number, 'total' => $total]) }}
-            </flux:text>
-        @endif
+    <div class="group/report flex items-start gap-2">
+        <div class="min-w-0 flex-1">
+            @if ($number !== null && $total !== null)
+                <flux:text class="text-sm text-zinc-500 dark:text-zinc-400">
+                    {{ __('Question :number of :total', ['number' => $number, 'total' => $total]) }}
+                </flux:text>
+            @endif
 
-        <flux:heading size="lg" class="mt-1">{{ $question->prompt }}</flux:heading>
+            <flux:heading size="lg" class="mt-1">{{ $question->prompt }}</flux:heading>
 
-        @if ($isMultiple)
-            <flux:text class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
-                {{ __('Several answers are correct.') }}
-            </flux:text>
+            @if ($isMultiple)
+                <flux:text class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
+                    {{ __('Several answers are correct.') }}
+                </flux:text>
+            @endif
+        </div>
+
+        @if ($report !== null)
+            <x-learn.report-button type="question" :id="$question->id" :context="$report['context']" :quiz="$report['quiz'] ?? null" />
         @endif
     </div>
 

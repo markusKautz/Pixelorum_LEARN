@@ -2,6 +2,7 @@
 
 use App\Actions\Learning\FinalizeAttempt;
 use App\Actions\Learning\RecordAnswer;
+use App\Enums\ReportContext;
 use App\Models\Question;
 use App\Models\QuestionResponse;
 use App\Models\Quiz;
@@ -330,6 +331,27 @@ new class extends Component {
         $this->resetErrorBag('selection');
     }
 
+    /**
+     * Der Melde-Kontext einer Frage, oder null, wenn nicht gemeldet werden darf (#24).
+     *
+     * Freie Quizze mischen Pfade: Ob Meldungen abgeschaltet sind, entscheidet
+     * deshalb der Pfad der einzelnen Frage. Eine Frage ohne Pfad ist meldbar.
+     * Admins melden nicht, sie korrigieren im Editor.
+     *
+     * @return array{context: string, quiz: int}|null
+     */
+    public function reportFor(Question $question): ?array
+    {
+        if (Auth::user()->is_admin || $question->learningPath?->feedback_enabled === false) {
+            return null;
+        }
+
+        return [
+            'context' => ReportContext::forQuiz($this->quiz->kind)->value,
+            'quiz' => $this->quiz->id,
+        ];
+    }
+
     public function render(): mixed
     {
         return $this->view()->title($this->quiz->title);
@@ -419,6 +441,7 @@ new class extends Component {
                                 :result="false"
                                 :disabled="true"
                                 :reveal-correct="true"
+                                :report="$this->reportFor($question)"
                             />
                         </flux:card>
                     @endforeach
@@ -508,6 +531,7 @@ new class extends Component {
                         :disabled="$response !== null"
                         :number="$this->index + 1"
                         :total="$total"
+                        :report="$this->reportFor($question)"
                     >
                         <flux:error name="selection" />
                     </x-learn.question>
@@ -537,4 +561,8 @@ new class extends Component {
             </div>
         </div>
     @endif
+
+    @unless (Auth::user()->is_admin)
+        <livewire:learn.report-problem />
+    @endunless
 </section>

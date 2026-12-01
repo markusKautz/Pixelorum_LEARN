@@ -29,6 +29,10 @@ new class extends Component {
     #[Url(as: 'q', except: '')]
     public string $search = '';
 
+    /** Nur Pfade mit offenen Meldungen (#24). */
+    #[Url(as: 'reports', except: false)]
+    public bool $withOpenReports = false;
+
     /** @var list<string> */
     public array $exportWarnings = [];
 
@@ -73,12 +77,12 @@ new class extends Component {
         Gate::authorize('update', $path);
 
         /*
-         * Bei aktiver Suche meldet `wire:sort` den Platz innerhalb der Treffer,
+         * Bei Suche oder Filter meldet `wire:sort` den Platz innerhalb der Treffer,
          * `ReorderToPosition` rechnet aber mit der ganzen Liste. Der Pfad landete
          * an einer falschen Stelle. Die Oberfläche bietet das Ziehen dann nicht
          * an; diese Prüfung fängt Requests ab, die an ihr vorbeigehen.
          */
-        if ($this->isSearching()) {
+        if ($this->isFiltering()) {
             return;
         }
 
@@ -245,7 +249,14 @@ new class extends Component {
                     ->orWhereLike('slug', $term)
                     ->orWhereLike('summary', $term));
             })
-            ->withCount(['lessons', 'questions', 'quizzes', 'teams'])
+            ->when($this->withOpenReports, fn (Builder $query) => $query->whereHas('reports', fn (Builder $query) => $query->open()))
+            ->withCount([
+                'lessons',
+                'questions',
+                'quizzes',
+                'teams',
+                'reports as open_reports_count' => fn (Builder $query) => $query->open(),
+            ])
             ->withContentTimestamps()
             ->orderBy('position')
             ->get();
@@ -254,6 +265,14 @@ new class extends Component {
     public function isSearching(): bool
     {
         return trim($this->search) !== '';
+    }
+
+    /**
+     * Suche oder Filter aktiv: Die Liste zeigt nicht alle Pfade, Sortieren ist gesperrt.
+     */
+    public function isFiltering(): bool
+    {
+        return $this->isSearching() || $this->withOpenReports;
     }
 
     /**
@@ -274,7 +293,7 @@ new class extends Component {
     public function trashedPaths(): Collection
     {
         $paths = LearningPath::onlyTrashed()
-            ->withCount(['lessons', 'questions', 'quizzes'])
+            ->withCount(['lessons', 'questions', 'quizzes', 'reports'])
             ->orderByDesc('deleted_at')
             ->get();
 
@@ -353,14 +372,22 @@ new class extends Component {
             clearable
             data-test="path-search-input"
         />
+
+        <div class="flex items-end pb-2">
+            <flux:switch
+                wire:model.live="withOpenReports"
+                :label="__('With open reports')"
+                data-test="path-reports-filter"
+            />
+        </div>
     </div>
 
-    @if ($this->isSearching())
-        <flux:text class="text-sm" data-test="path-sort-hint">{{ __('Clear the search to change the order.') }}</flux:text>
+    @if ($this->isFiltering())
+        <flux:text class="text-sm" data-test="path-sort-hint">{{ __('Clear the search and filter to change the order.') }}</flux:text>
     @endif
 
-    {{-- Bei aktiver Suche ohne `wire:sort`, siehe `sortPaths()`. --}}
-    @php($sortable = new Illuminate\View\ComponentAttributeBag($this->isSearching() ? [] : ['wire:sort' => 'sortPaths']))
+    {{-- Bei Suche oder Filter ohne `wire:sort`, siehe `sortPaths()`. --}}
+    @php($sortable = new Illuminate\View\ComponentAttributeBag($this->isFiltering() ? [] : ['wire:sort' => 'sortPaths']))
 
     <flux:table data-test="paths-table">
         <flux:table.columns>
@@ -378,7 +405,7 @@ new class extends Component {
             @forelse ($this->paths as $path)
                 <flux:table.row :key="$path->id" wire:sort:item="{{ $path->id }}" data-test="path-row">
                     <flux:table.cell class="w-10">
-                        @unless ($this->isSearching())
+                        @unless ($this->isFiltering())
                             <div wire:sort:handle class="cursor-grab">
                                 <flux:icon name="bars-3" variant="mini" class="text-zinc-400" />
                             </div>
@@ -394,6 +421,11 @@ new class extends Component {
                         @else
                             <flux:badge size="sm" color="amber" icon="user-group" class="mt-1" data-test="path-no-group-badge">
                                 {{ __('No group') }}
+                            </flux:badge>
+                        @endif
+                        @if ($path->open_reports_count > 0)
+                            <flux:badge size="sm" color="red" icon="flag" class="mt-1" data-test="path-reports-badge">
+                                {{ trans_choice('{1} :count report|[2,*] :count reports', $path->open_reports_count, ['count' => $path->open_reports_count]) }}
                             </flux:badge>
                         @endif
                     </flux:table.cell>
@@ -500,7 +532,7 @@ new class extends Component {
             @empty
                 <flux:table.row>
                     <flux:table.cell colspan="8" class="py-8 text-center text-zinc-500 dark:text-zinc-400">
-                        {{ $this->isSearching() ? __('No learning paths found.') : __('No learning paths yet.') }}
+                        {{ $this->isFiltering() ? __('No learning paths found.') : __('No learning paths yet.') }}
                     </flux:table.cell>
                 </flux:table.row>
             @endforelse
@@ -601,6 +633,12 @@ new class extends Component {
                                 {{ __('No apprentice has worked with this path yet.') }}
                             </flux:callout.text>
                         </flux:callout>
+                    @endif
+
+                    @if ($path->reports_count > 0)
+                        <flux:text class="text-sm" data-test="force-delete-reports">
+                            {{ trans_choice('{1} :count report by learners is deleted with it.|[2,*] :count reports by learners are deleted with it.', $path->reports_count, ['count' => $path->reports_count]) }}
+                        </flux:text>
                     @endif
 
                     @if ($path->borrowing_quizzes_count > 0)

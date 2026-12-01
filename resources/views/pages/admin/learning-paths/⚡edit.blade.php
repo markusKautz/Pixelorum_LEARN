@@ -43,6 +43,9 @@ new class extends Component {
     /** @var int|string */
     public $pass_threshold = 80;
 
+    /** Meldungen erlaubt (#24); wirkt sofort, nicht erst mit „Speichern“. */
+    public bool $feedbackEnabled = true;
+
     /**
      * Was einen erneuten Upload der exportierten Datei verhindern würde.
      *
@@ -60,6 +63,7 @@ new class extends Component {
         $this->difficulty = $learningPath->difficulty ?? '';
         $this->estimated_minutes = $learningPath->estimated_minutes;
         $this->pass_threshold = $learningPath->pass_threshold;
+        $this->feedbackEnabled = $learningPath->feedback_enabled;
     }
 
     public function save(): void
@@ -342,6 +346,26 @@ new class extends Component {
     }
 
     /**
+     * Meldungen der Teilnehmer_innen für diesen Pfad an- oder abschalten (#24).
+     *
+     * Sofort wirksam wie die Gruppen. Ohne Zeitstempel, weil der Schalter den
+     * Ablauf steuert und nicht den Inhalt (`LearningPath::WORKFLOW_ATTRIBUTES`):
+     * Er soll kein „seit Freigabe geändert“ auslösen.
+     */
+    public function updatedFeedbackEnabled(bool $value): void
+    {
+        Gate::authorize('update', $this->learningPath);
+
+        LearningPath::withoutTimestamps(fn () => $this->learningPath->update([
+            'feedback_enabled' => $value,
+        ]));
+
+        Flux::toast(variant: 'success', text: $value
+            ? __('Learners can report problems again.')
+            : __('Problem reports are switched off for this path.'));
+    }
+
+    /**
      * Den Pfad allen laufenden Gruppen zuweisen (E14).
      *
      * Archivierte Gruppen bekommen nichts Neues; bestehende Zuweisungen,
@@ -389,7 +413,14 @@ new class extends Component {
     #[Computed]
     public function lessons(): Collection
     {
-        return $this->learningPath->lessons()->withCount('questions')->get();
+        return $this->learningPath->lessons()
+            ->withCount([
+                'questions',
+                // Meldungen zu Blöcken und Zwischen-Checks, zusammen das Badge (#24).
+                'blockReports as open_block_reports_count' => fn ($query) => $query->open(),
+                'questionReports as open_question_reports_count' => fn ($query) => $query->open(),
+            ])
+            ->get();
     }
 
     /**
@@ -566,6 +597,15 @@ new class extends Component {
 
     <flux:separator />
 
+    <flux:switch
+        wire:model.live="feedbackEnabled"
+        :label="__('Learners can report problems')"
+        :description="__('An icon next to every block and question lets learners report errors. Reports are anonymous.')"
+        data-test="path-feedback-switch"
+    />
+
+    <flux:separator />
+
     {{-- Gruppen (#9): sichtbar ist der Pfad nur für zugewiesene Gruppen (E12).
          Die Liste liegt im Akkordeon, weil sie mit jeder Gruppe wächst (E14). --}}
     <div class="space-y-3" data-test="path-groups-section">
@@ -675,6 +715,12 @@ new class extends Component {
                             @if ($lesson->questions_count > 0)
                                 <flux:badge size="sm" color="zinc">
                                     {{ trans_choice('{1} :count check question|[2,*] :count check questions', $lesson->questions_count, ['count' => $lesson->questions_count]) }}
+                                </flux:badge>
+                            @endif
+                            @php($lessonReports = $lesson->open_block_reports_count + $lesson->open_question_reports_count)
+                            @if ($lessonReports > 0)
+                                <flux:badge size="sm" color="red" icon="flag" data-test="lesson-reports-badge">
+                                    {{ trans_choice('{1} :count report|[2,*] :count reports', $lessonReports, ['count' => $lessonReports]) }}
                                 </flux:badge>
                             @endif
                         </div>

@@ -258,4 +258,14 @@ class Question extends Model
             'source_reference' => 'array',
         ];
     }
+
+    /**
+     * Get the problem reports about this question (#24).
+     *
+     * @return HasMany<ProblemReport, $this>
+     */
+    public function reports(): HasMany
+    {
+        return $this->hasMany(ProblemReport::class);
+    }
 }

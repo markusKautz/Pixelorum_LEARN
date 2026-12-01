@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Validator;
 
@@ -76,5 +77,15 @@ class LessonBlock extends Model
             'type' => LessonBlockType::class,
             'content' => 'array',
         ];
+    }
+
+    /**
+     * Get the problem reports about this block (#24).
+     *
+     * @return HasMany<ProblemReport, $this>
+     */
+    public function reports(): HasMany
+    {
+        return $this->hasMany(ProblemReport::class);
     }
 }

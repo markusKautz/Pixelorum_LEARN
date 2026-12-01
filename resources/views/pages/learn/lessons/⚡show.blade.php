@@ -264,6 +264,18 @@ new class extends Component {
         return $this->steps[$this->clampStep($this->step) - 1];
     }
 
+    /**
+     * Ob Teilnehmer_innen hier Probleme melden dürfen (#24).
+     *
+     * Admins nicht: Sie korrigieren direkt im Editor und gehören zu keiner
+     * Gruppe. `SubmitProblemReport` prüft beides noch einmal.
+     */
+    #[Computed]
+    public function canReport(): bool
+    {
+        return ! Auth::user()->is_admin && $this->learningPath->feedback_enabled;
+    }
+
     public function isLastStep(): bool
     {
         return $this->clampStep($this->step) === count($this->steps);
@@ -373,8 +385,14 @@ new class extends Component {
         @endif
 
         @forelse ($step['blocks'] as $block)
-            <div wire:key="block-{{ $block->id }}">
-                <x-lesson.block :block="$block" :glossary="$this->glossary" />
+            <div wire:key="block-{{ $block->id }}" class="group/report flex items-start gap-2">
+                <div class="min-w-0 flex-1">
+                    <x-lesson.block :block="$block" :glossary="$this->glossary" />
+                </div>
+
+                @if ($this->canReport && $block->type !== App\Enums\LessonBlockType::SectionBreak)
+                    <x-learn.report-button type="block" :id="$block->id" />
+                @endif
             </div>
         @empty
             <flux:text class="py-4 text-center text-zinc-500 dark:text-zinc-400" data-test="lesson-empty-state">
@@ -404,6 +422,7 @@ new class extends Component {
                         :model="'checkSelection.'.$question->id"
                         :result="$checkResult[$question->id] ?? null"
                         :disabled="$answered"
+                        :report="$this->canReport ? ['context' => App\Enums\ReportContext::Lesson->value] : null"
                     >
                         <flux:error name="checkSelection.{{ $question->id }}" />
 
@@ -487,6 +506,10 @@ new class extends Component {
             @endif
         </div>
     </div>
+
+    @if ($this->canReport)
+        <livewire:learn.report-problem />
+    @endif
 </section>
 
 @script

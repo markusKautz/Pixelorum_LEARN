@@ -142,9 +142,39 @@ einer falschen Antwort sehen.
 
 Die Reihenfolge der Pfade änderst du in der Liste „Lernpfade“ per Ziehen. Das
 Suchfeld über der Liste filtert nach Titel und Zusammenfassung, ohne auf
-Groß- und Kleinschreibung zu achten. Der Suchbegriff steht in der Adresse und
-bleibt beim Neuladen erhalten. Solange gesucht wird, lässt sich die Reihenfolge
-nicht ändern; der Papierkorb wird nicht mitgefiltert.
+Groß- und Kleinschreibung zu achten. Der Schalter „Mit offenen Meldungen“ zeigt nur
+Pfade, zu denen noch unbearbeitete Meldungen vorliegen. Suchbegriff und Schalter
+stehen in der Adresse und bleiben beim Neuladen erhalten. Solange gesucht oder
+gefiltert wird, lässt sich die Reihenfolge nicht ändern; der Papierkorb wird nicht
+mitgefiltert.
+
+### Meldungen von Teilnehmer_innen
+
+Neben jedem Block und jeder Frage finden Teilnehmer_innen ein Fahnen-Symbol, über das
+sie ein Problem melden: „Fachlich falsch“, „Unverständlich“ oder „Darstellung
+fehlerhaft“, bei Fragen zusätzlich „Mehrdeutig“ und „Lösung falsch“, dazu optional
+ein Text. Bei Fragen steht dabei, wo sie gemeldet wurden: in der Lektion, in der
+Übung oder im Quiz.
+
+Meldungen sind **immer anonym**: LEARN speichert weder Namen noch Gruppe und zeigt
+nur das Datum, nicht die Uhrzeit. Wird ein Block oder eine Frage gelöscht, sind auch
+ihre Meldungen weg; sonst bleiben sie stehen, auch erledigte.
+
+Wo Meldungen offen sind, zeigt ein rotes Badge mit der Anzahl: in der Liste
+„Lernpfade“, an den Lektionen eines Pfades, in der Quizliste, in der Fragenliste und
+an jedem Block im Lektionseditor. Ein Klick auf das Badge am Block öffnet rechts die
+Meldungen dieses Blocks; „Meldungen (n)“ oben im Lektionseditor zeigt alle Meldungen
+der Lektion, nach Block gruppiert. Meldungen zu Fragen öffnest du im Fragenformular
+über das Badge oder das Fahnen-Symbol oben. Dort setzt du „Erledigt“ oder „Nicht
+relevant“, optional mit Notiz; „Wieder öffnen“ macht das rückgängig. Abgeschlossene
+Meldungen sind ausgeblendet, bis du sie unten im Flyout einblendest. Wurde der Block
+oder die Frage nach der Meldung bearbeitet, steht „Seit der Meldung geändert“ dabei.
+In der Fragenliste filtert der Schalter „Mit offenen Meldungen“.
+
+Im Pfad schaltest du mit „Teilnehmer_innen können Probleme melden“ die Meldungen für
+diesen Pfad ab oder wieder an. Die Änderung gilt sofort und zählt nicht als
+Inhaltsänderung. Admins sehen das Fahnen-Symbol nie; sie korrigieren direkt im
+Editor.
 
 ## Quizze
 
