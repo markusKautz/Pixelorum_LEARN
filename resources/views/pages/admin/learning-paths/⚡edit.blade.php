@@ -28,8 +28,6 @@ new class extends Component {
 
     public string $title = '';
 
-    public string $slug = '';
-
     public string $summary = '';
 
     /** @var array<int, string> */
@@ -57,7 +55,6 @@ new class extends Component {
     {
         $this->learningPath = $learningPath;
         $this->title = $learningPath->title;
-        $this->slug = $learningPath->slug;
         $this->summary = $learningPath->summary ?? '';
         $this->objectives = $learningPath->objectives;
         $this->difficulty = $learningPath->difficulty ?? '';
@@ -72,14 +69,6 @@ new class extends Component {
 
         $validated = $this->validate([
             'title' => ['required', 'string', 'max:255'],
-            'slug' => [
-                'required',
-                'string',
-                'max:255',
-                'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/',
-                // withTrashed-Unique: auch Slugs soft-gelöschter Pfade bleiben belegt
-                Rule::unique('learning_paths', 'slug')->ignore($this->learningPath->id),
-            ],
             'summary' => ['nullable', 'string', 'max:2000'],
             'objectives' => ['array'],
             'objectives.*' => ['nullable', 'string', 'max:500'],
@@ -96,7 +85,6 @@ new class extends Component {
 
         $this->learningPath->update([
             'title' => $validated['title'],
-            'slug' => $validated['slug'],
             'summary' => $validated['summary'] === '' ? null : $validated['summary'],
             'objectives' => $objectives,
             'difficulty' => $validated['difficulty'] === '' ? null : $validated['difficulty'],
@@ -109,10 +97,6 @@ new class extends Component {
         $this->objectives = $objectives;
 
         Flux::toast(variant: 'success', text: __('Learning path updated.'));
-
-        if ($this->learningPath->wasChanged('slug')) {
-            $this->redirectRoute('admin.learning-paths.edit', ['learningPath' => $this->learningPath->slug], navigate: true);
-        }
     }
 
     public function addObjective(): void
@@ -535,12 +519,14 @@ new class extends Component {
     <form id="path-form" wire:submit="save" class="space-y-6">
         <flux:input wire:model="title" :label="__('Title')" required data-test="path-title-input" />
 
+        {{-- Nur lesbar (#44): Der Slug steht in jedem geteilten Link und in der
+             Content-JSON. Er entsteht beim Anlegen oder Import und bleibt danach fest. --}}
         <flux:input
-            wire:model="slug"
+            :value="$learningPath->slug"
             :label="__('Slug')"
-            :description="__('Part of the shared link. Changing it breaks existing links.')"
-            required
-            data-test="path-slug-input"
+            :description="__('Part of the link and of the content file. It is set when the path is created and cannot be changed.')"
+            readonly
+            data-test="path-slug"
         />
 
         <flux:textarea wire:model="summary" :label="__('Summary')" rows="3" data-test="path-summary-input" />

@@ -6,12 +6,14 @@ use App\Models\LearningPath;
 use App\Models\ProblemReport;
 use App\Models\Quiz;
 use Flux\Flux;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Url;
 use Livewire\Component;
 
 new class extends Component {
@@ -21,6 +23,19 @@ new class extends Component {
 
     /** @var int|string|null */
     public $newQuizPathId = null;
+
+    /** Suchbegriff im Quiztitel (#43). */
+    #[Url(as: 'q', except: '')]
+    public string $search = '';
+
+    /**
+     * Gewählte Lernpfade (#43). Ein Quiz passt, sobald eine seiner Fragen aus
+     * einem davon stammt oder es das Abschluss-Quiz eines davon ist.
+     *
+     * @var list<int|string>
+     */
+    #[Url(as: 'paths', except: [])]
+    public array $pathFilter = [];
 
     public function createQuiz(): void
     {
@@ -126,6 +141,12 @@ new class extends Component {
             // Ohne den Filter flutete je Teilnehmer_in eine Übungsquiz-Zeile die
             // Redaktionsliste (Sprint 5.5).
             ->editorial()
+            ->when($this->isSearching(), fn (Builder $query) => $query
+                ->whereLike('title', '%'.addcslashes(trim($this->search), '%_\\').'%'))
+            ->when($this->selectedPathIds() !== [], fn (Builder $query) => $query->where(fn (Builder $query) => $query
+                ->whereHas('questions', fn (Builder $query) => $query->whereIn('questions.learning_path_id', $this->selectedPathIds()))
+                // Ein Abschluss-Quiz ohne Fragen gehört trotzdem zu seinem Pfad.
+                ->orWhereIn('learning_path_id', $this->selectedPathIds())))
             ->with(['learningPath', 'teams'])
             ->withCount(['questions', 'attempts'])
             // Offene Meldungen zu den Fragen des Quiz (#24). Die Frage hängt
@@ -139,6 +160,42 @@ new class extends Component {
             ])
             ->latest('id')
             ->get();
+    }
+
+    /**
+     * Die Lernpfade für den Filter, in der Reihenfolge der Lernpfadliste.
+     *
+     * @return Collection<int, LearningPath>
+     */
+    #[Computed]
+    public function filterPaths(): Collection
+    {
+        return LearningPath::query()->orderBy('position')->get(['id', 'title']);
+    }
+
+    /**
+     * Die gewählten Pfad-IDs, bereinigt um alles, was aus der URL kein Pfad ist.
+     *
+     * @return list<int>
+     */
+    public function selectedPathIds(): array
+    {
+        return collect($this->pathFilter)
+            ->filter(fn (mixed $id) => is_numeric($id))
+            ->map(fn (mixed $id) => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    public function isSearching(): bool
+    {
+        return trim($this->search) !== '';
+    }
+
+    public function isFiltering(): bool
+    {
+        return $this->isSearching() || $this->selectedPathIds() !== [];
     }
 
     /**
@@ -174,6 +231,48 @@ new class extends Component {
                 {{ __('New quiz') }}
             </flux:button>
         </flux:modal.trigger>
+    </div>
+
+    <div class="grid gap-4 sm:grid-cols-3">
+        <flux:input
+            wire:model.live.debounce.300ms="search"
+            :label="__('Search')"
+            :placeholder="__('Title …')"
+            icon="magnifying-glass"
+            clearable
+            data-test="quiz-search-input"
+        />
+
+        <flux:field>
+            <flux:label>{{ __('Learning paths') }}</flux:label>
+
+            <flux:dropdown>
+                <flux:button icon:trailing="chevron-down" class="w-full justify-between!" data-test="quiz-path-filter">
+                    @if ($this->selectedPathIds() === [])
+                        {{ __('All learning paths') }}
+                    @else
+                        {{ trans_choice('{1} :count learning path selected|[2,*] :count learning paths selected', count($this->selectedPathIds()), ['count' => count($this->selectedPathIds())]) }}
+                    @endif
+                </flux:button>
+
+                <flux:menu class="max-h-80 overflow-y-auto">
+                    <flux:menu.checkbox.group wire:model.live="pathFilter">
+                        @foreach ($this->filterPaths as $path)
+                            <flux:menu.checkbox wire:key="quiz-path-filter-{{ $path->id }}" :value="$path->id" keep-open data-test="quiz-path-filter-option">
+                                {{ $path->title }}
+                            </flux:menu.checkbox>
+                        @endforeach
+                    </flux:menu.checkbox.group>
+
+                    @if ($this->selectedPathIds() !== [])
+                        <flux:menu.separator />
+                        <flux:menu.item icon="x-mark" wire:click="$set('pathFilter', [])" data-test="quiz-path-filter-clear">
+                            {{ __('Clear selection') }}
+                        </flux:menu.item>
+                    @endif
+                </flux:menu>
+            </flux:dropdown>
+        </flux:field>
     </div>
 
     <flux:table data-test="quizzes-table">
@@ -289,7 +388,7 @@ new class extends Component {
             @empty
                 <flux:table.row>
                     <flux:table.cell colspan="7" class="py-8 text-center text-zinc-500 dark:text-zinc-400">
-                        {{ __('No quizzes yet.') }}
+                        {{ $this->isFiltering() ? __('No quizzes found.') : __('No quizzes yet.') }}
                     </flux:table.cell>
                 </flux:table.row>
             @endforelse

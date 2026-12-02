@@ -3,6 +3,7 @@
 use App\Enums\PathStatus;
 use App\Models\LearningPath;
 use App\Models\User;
+use Livewire\Exceptions\PublicPropertyNotFoundException;
 use Livewire\Livewire;
 
 beforeEach(function () {
@@ -36,12 +37,11 @@ test('new paths are appended at the end of the order', function () {
 });
 
 test('editing persists all fields including the objectives roundtrip', function () {
-    $path = LearningPath::factory()->create(['difficulty' => 'einsteiger']);
+    $path = LearningPath::factory()->create(['slug' => 'alter-slug', 'difficulty' => 'einsteiger']);
 
     Livewire::actingAs($this->admin)
         ->test('pages::admin.learning-paths.edit', ['learningPath' => $path])
         ->set('title', 'Schleifen und Bedingungen')
-        ->set('slug', 'schleifen-und-bedingungen')
         ->set('summary', 'Alles über Kontrollstrukturen.')
         ->set('objectives', ['for-Schleifen erklären', '', '  while-Schleifen anwenden  '])
         ->set('difficulty', 'fortgeschritten')
@@ -53,7 +53,7 @@ test('editing persists all fields including the objectives roundtrip', function 
     $path->refresh();
 
     expect($path->title)->toBe('Schleifen und Bedingungen')
-        ->and($path->slug)->toBe('schleifen-und-bedingungen')
+        ->and($path->slug)->toBe('alter-slug')
         ->and($path->summary)->toBe('Alles über Kontrollstrukturen.')
         ->and($path->objectives)->toBe(['for-Schleifen erklären', 'while-Schleifen anwenden'])
         ->and($path->difficulty)->toBe('fortgeschritten')
@@ -74,17 +74,20 @@ test('the save button in the header submits the path form', function () {
         ->and($html)->toMatch('/<button[^>]*type="submit"[^>]*form="path-form"[^>]*data-test="path-save-button"|<button[^>]*form="path-form"[^>]*type="submit"[^>]*data-test="path-save-button"/');
 });
 
-test('the slug must be unique across paths including trashed ones', function () {
-    $trashed = LearningPath::factory()->create(['slug' => 'belegter-slug']);
-    $trashed->delete();
+test('the editor shows the slug read-only and a forged request cannot change it', function () {
+    $path = LearningPath::factory()->create(['slug' => 'fester-slug']);
 
-    $path = LearningPath::factory()->create();
-
-    Livewire::actingAs($this->admin)
+    $component = Livewire::actingAs($this->admin)
         ->test('pages::admin.learning-paths.edit', ['learningPath' => $path])
-        ->set('slug', 'belegter-slug')
-        ->call('save')
-        ->assertHasErrors(['slug' => 'unique']);
+        ->assertSeeHtml('data-test="path-slug"')
+        ->assertSee('fester-slug');
+
+    // #44: Es gibt keine Eigenschaft mehr, über die ein Request den Slug setzen könnte.
+    expect(fn () => $component->set('slug', 'neuer-slug'))->toThrow(PublicPropertyNotFoundException::class);
+
+    $component->set('title', 'Neuer Titel')->call('save')->assertHasNoErrors();
+
+    expect($path->refresh()->slug)->toBe('fester-slug');
 });
 
 test('creating a path with an empty title shows the german server error', function () {
