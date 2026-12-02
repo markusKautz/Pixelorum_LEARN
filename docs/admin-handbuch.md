@@ -110,8 +110,9 @@ zählen nicht als Änderung. „Freigabe zurückziehen“ nimmt die Freigabe weg
 In der Detailansicht eines Pfades:
 
 - **Pfad:** Titel, Slug, Kurzbeschreibung, Lernziele, Schwierigkeit, geschätzte
-  Dauer, Bestehensgrenze. Der Slug ist Teil der Links, die Teilnehmer_innen teilen; eine
-  Änderung macht bestehende Links ungültig.
+  Dauer, Bestehensgrenze. Den Slug siehst du nur: Er entsteht beim Anlegen oder Import,
+  steht in jedem Link auf den Pfad und in der Content-Datei und lässt sich danach nicht
+  mehr ändern. Ein neuer Titel lässt ihn unverändert.
 - **Lektionen:** anlegen, umbenennen, per Ziehen sortieren, löschen. Die
   Zwischen-Checks einer gelöschten Lektion wandern in den Fragen-Pool des Pfades.
 - **Blöcke** einer Lektion („Blöcke bearbeiten“): Markdown-Text, Callout, Aufgabe
@@ -185,6 +186,11 @@ Unter „Quizze“ gibt es zwei Arten:
   anderer Pfade. Teilnehmer_innen sehen es, wenn sie den Pfad sehen und das Quiz sichtbar ist.
 - **Freies Quiz:** stellt Fragen aus beliebigen Pfaden zusammen. Du schaltest es
   sichtbar und gibst es mit „An Gruppen ausgeben“ bestimmten Gruppen aus; Teilnehmer_innen finden es unter „Üben“.
+
+Über der Liste suchst du im Quiztitel und grenzt mit „Lernpfade“ auf einen oder
+mehrere Pfade ein. Ein Quiz erscheint, sobald eine seiner Fragen aus einem der
+gewählten Pfade stammt; Abschluss-Quizze erscheinen bei ihrem Pfad auch ohne Fragen.
+Suche und Auswahl stehen in der Adresse und bleiben beim Neuladen erhalten.
 
 Im Quiz-Builder fügst du Fragen aus dem Pool hinzu und ziehst sie in die
 gewünschte Reihenfolge, oder du lässt sie mit „Fragen mischen“ je Versuch mischen.

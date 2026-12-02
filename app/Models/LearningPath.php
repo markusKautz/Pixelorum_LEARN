@@ -114,8 +114,8 @@ class LearningPath extends Model
      * Anders als bei Team wird der Slug **nicht** bei Titeländerungen
      * erneuert: er ist der Route-Key der Teilnehmer_innen (geteilte Links sollen
      * gültig bleiben) und hält Export und Upload derselben Datei
-     * zusammen. Wer den Slug ändern will, setzt ihn explizit (er ist
-     * fillable).
+     * zusammen. Danach bleibt er fest: Der Pfad-Editor bietet ihn nur
+     * lesbar an (#44). Fillable bleibt er für Import und Kopie.
      */
     protected static function boot(): void
     {
