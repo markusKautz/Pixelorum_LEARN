@@ -20,7 +20,11 @@ FROM docker.io/dunglas/frankenphp:1.12-php8.5-trixie AS base
 
 # zip braucht neben Composer auch die Laufzeit: Export und Upload von
 # Lernpfaden mit Bildern als ZIP-Buendel (DEV-14).
-RUN install-php-extensions pdo_pgsql zip
+# pcntl: Der Queue-Worker (learn-queue) faengt damit SIGTERM ab und beendet den
+# laufenden Job, bevor er sich bei Neustart oder --max-time verabschiedet.
+# Ohne pcntl wuerde der Job abgebrochen und spaeter erneut versucht, eine
+# Einladungsmail ginge dann womoeglich doppelt hinaus.
+RUN install-php-extensions pdo_pgsql zip pcntl
 
 WORKDIR /app
 

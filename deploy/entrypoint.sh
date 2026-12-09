@@ -35,7 +35,11 @@ mkdir -p storage/app/private storage/logs \
 
 warte_auf_datenbank
 
-php artisan migrate --force
+# Nur der Anwendungscontainer migriert. Scheduler und Queue-Worker aus demselben
+# Image setzen LEARN_MIGRATE=0, siehe deploy/quadlet/.
+if [ "${LEARN_MIGRATE:-1}" != "0" ]; then
+	php artisan migrate --force
+fi
 
 # Erst hier, nicht im Build: config:cache friert die Umgebung ein, in der es
 # laeuft. Im Build waeren das die Buildzeit-Werte, und APP_KEY sowie die

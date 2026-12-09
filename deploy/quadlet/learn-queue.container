@@ -1,0 +1,34 @@
+[Unit]
+Description=LEARN Queue-Worker
+# Wie beim Scheduler: Ein `systemctl --user restart learn-app` startet den
+# Worker mit neu. Ein laufender Worker haelt den Code im Speicher und saehe
+# sonst ein Update nicht.
+Requires=learn-app.service
+After=learn-app.service
+
+[Container]
+ContainerName=learn-queue
+Image=localhost/lapp:latest
+Pod=learn.pod
+
+# Verschickt die Einladungsmails (QUEUE_CONNECTION=database).
+# --tries/--backoff: voruebergehende Fehler des Mailservers abfangen.
+# --max-time: Der Worker beendet sich nach einer Stunde und wird ueber
+# Restart=always frisch gestartet, damit ein langlebiger PHP-Prozess nicht
+# unbemerkt Speicher ansammelt.
+Exec=php artisan queue:work --tries=3 --backoff=30 --max-time=3600
+
+EnvironmentFile=/etc/learn/app.env
+Secret=learn-db-password,type=env,target=DB_PASSWORD
+
+# Die Migrationen fuehrt allein learn-app aus.
+Environment=LEARN_MIGRATE=0
+
+# Bei MAIL_MAILER=log landen die Mails hier, siehe learn-app.container.
+Volume=learn-logs:/app/storage/logs:Z
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=default.target
