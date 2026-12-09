@@ -1,0 +1,32 @@
+[Unit]
+Description=LEARN Scheduler
+# Requires bindet den Scheduler an die Anwendung: Ein `systemctl --user restart
+# learn-app` (etwa durch release.sh) startet ihn mit neu, er laeuft also immer
+# mit demselben Image wie die Anwendung.
+Requires=learn-app.service
+After=learn-app.service
+
+[Container]
+ContainerName=learn-scheduler
+Image=localhost/lapp:latest
+Pod=learn.pod
+
+# Dasselbe Image wie learn-app, nur ein anderer Prozess. Plant unter anderem
+# das taegliche Loeschen abgelaufener Einladungen (routes/console.php).
+Exec=php artisan schedule:work
+
+EnvironmentFile=/etc/learn/app.env
+Secret=learn-db-password,type=env,target=DB_PASSWORD
+
+# Die Migrationen fuehrt allein learn-app aus. Liefen beide Container sie beim
+# Start gleichzeitig, koennten sie sich gegenseitig in die Quere kommen.
+Environment=LEARN_MIGRATE=0
+
+# Fehler geplanter Aufgaben landen im selben Log wie die der Anwendung.
+Volume=learn-logs:/app/storage/logs:Z
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=default.target

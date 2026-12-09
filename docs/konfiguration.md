@@ -24,10 +24,12 @@ nur, was für LEARN selbst wichtig ist. Alles Weitere steht in der
 
 - **Queue-Worker:** Einladungsmails werden in die Queue gestellt. Ohne laufenden
   Worker (`php artisan queue:work`) gehen sie nicht hinaus. Die Einladung selbst und
-  ihr Link entstehen trotzdem sofort.
+  ihr Link entstehen trotzdem sofort. Die Beispielkonfiguration unter
+  `deploy/quadlet/` startet dafür den Container `learn-queue`.
 - **Scheduler:** Einmal täglich löscht LEARN abgelaufene Einladungen. Dafür muss
   `php artisan schedule:run` jede Minute laufen, oder `php artisan schedule:work`
-  dauerhaft.
+  dauerhaft. Die Beispielkonfiguration unter `deploy/quadlet/` startet dafür den
+  Container `learn-scheduler` aus demselben Image wie die Anwendung.
 
 ## Betrieb ohne Mailserver
 
