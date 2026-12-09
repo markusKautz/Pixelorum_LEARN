@@ -702,6 +702,7 @@
     "A content file as .json may be at most 2 MB.": "Eine Inhaltsdatei als .json darf höchstens 2 MB groß sein.",
     "{1} It brings :count image along.|[2,*] It brings :count images along.": "{1} Er bringt :count Bild mit.|[2,*] Er bringt :count Bilder mit.",
     "The media path must be :path.": "Der Pfad im media-Block muss :path lauten.",
+    "The key :key is already used at :path.": "Der Schlüssel :key steht schon bei :path.",
     "Lesson :lesson, block :block: the uploaded image file is missing and not part of the export.": "Lektion :lesson, Block :block: Die hochgeladene Bilddatei fehlt und ist nicht Teil des Exports.",
     "Lesson :lesson, block :block: the uploaded image is not a PNG, JPEG, GIF or WebP file of at most 4 MB and is not part of the export.": "Lektion :lesson, Block :block: Das hochgeladene Bild ist keine PNG-, JPEG-, GIF- oder WebP-Datei bis 4 MB und ist nicht Teil des Exports.",
     "Content file": "Inhaltsdatei",

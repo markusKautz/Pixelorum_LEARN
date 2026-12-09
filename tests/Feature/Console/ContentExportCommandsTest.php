@@ -27,7 +27,7 @@ test('a single path is exported into the target directory', function () {
 
     $exported = json_decode(File::get("{$this->exportDirectory}/test-content-path.json"), true);
 
-    expect($exported['schema_version'])->toBe(3)
+    expect($exported['schema_version'])->toBe(4)
         ->and(array_column($exported['sources'], 'source_id'))->toBe(['it-osi', 'scriptum']);
 });
 
@@ -80,7 +80,7 @@ test('the upgrade turns a version 1 file into a grounded current file', function
     $after = File::get($file);
     $content = json_decode($after, true);
 
-    expect($content['schema_version'])->toBe(3)
+    expect($content['schema_version'])->toBe(4)
         ->and(array_keys($content))->toBe([
             'schema_version', 'slug', 'title', 'summary', 'objectives', 'position', 'difficulty',
             'estimated_minutes', 'pass_threshold', 'status', 'sources', 'lessons', 'questions', 'quiz',
@@ -91,7 +91,7 @@ test('the upgrade turns a version 1 file into a grounded current file', function
 
     // Nur eingefügt, nichts umformatiert: Ohne die neuen Zeilen bleibt der
     // alte Text übrig.
-    $removed = preg_replace('/^    "schema_version": 3,\n/m', '', $after);
+    $removed = preg_replace('/^    "schema_version": 4,\n/m', '', $after);
     $removed = preg_replace('/^    "sources": \[\n.*?^    \],\n/ms', '', $removed);
 
     expect($removed)->toBe($before);
@@ -113,11 +113,11 @@ test('an invalid file is left untouched by the upgrade', function () {
     expect(File::get($file))->toBe($before);
 });
 
-test('the upgrade only raises the version number of a version 2 file', function () {
+test('the upgrade only raises the version number of a version 2 or 3 file', function (int $version) {
     ContentSourceFixture::bind();
     $collect = new CollectContentSources;
     $content = [
-        'schema_version' => 2,
+        'schema_version' => $version,
         ...ContentFileFixture::valid(),
         'sources' => $collect->fromRegistry(ContentSourceFixture::registry(), ['it-osi', 'scriptum']),
     ];
@@ -126,5 +126,5 @@ test('the upgrade only raises the version number of a version 2 file', function 
 
     $this->artisan('lapp:content:upgrade', ['file' => [$file]])->assertSuccessful();
 
-    expect(File::get($file))->toBe(str_replace('"schema_version": 2,', '"schema_version": 3,', $before));
-});
+    expect(File::get($file))->toBe(str_replace("\"schema_version\": {$version},", '"schema_version": 4,', $before));
+})->with([2, 3]);

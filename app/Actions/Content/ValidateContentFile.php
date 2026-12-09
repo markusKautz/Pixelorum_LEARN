@@ -37,12 +37,29 @@ use stdClass;
  * erlaubt den Block `media`, das Bild-Manifest eines ZIP-Bündels (DEV-14,
  * {@see ContentBundle}). Geprüft wird die Datei nach dem Auflösen der
  * Bündel-Verweise: Die Bilder zeigen dann schon auf `/storage/lesson-media/…`.
+ * Version 4 erlaubt das optionale Feld `key` an Lektionen, Blöcken, Fragen und
+ * Optionen, den stabilen Schlüssel aus `content_key` (#8). Ein Schlüssel kommt
+ * in einer Datei höchstens einmal vor.
  */
 class ValidateContentFile
 {
     public const int SCHEMA_VERSION_MIN = 1;
 
-    public const int SCHEMA_VERSION_CURRENT = 3;
+    public const int SCHEMA_VERSION_CURRENT = 4;
+
+    /**
+     * The entries that may carry a `key` from schema version 4 on (#8).
+     *
+     * @var list<string>
+     */
+    private const array KEYED_ENTRIES = [
+        'lessons.*',
+        'lessons.*.blocks.*',
+        'lessons.*.questions.*',
+        'lessons.*.questions.*.options.*',
+        'questions.*',
+        'questions.*.options.*',
+    ];
 
     public function __construct(private readonly CollectContentSources $collectSources = new CollectContentSources) {}
 
@@ -182,13 +199,14 @@ class ValidateContentFile
 
         $schemaVersion = $this->assertSchemaVersion($label, $content);
         $this->assertRootKeys($label, $content, $schemaVersion);
-        $validator = Validator::make($content, [
+        $rules = [
             ...$this->baseRules(),
             ...$this->questionRules('questions'),
             ...$this->questionRules('lessons.*.questions'),
             ...($schemaVersion >= 2 ? $this->sourceRules() : []),
             ...($schemaVersion >= 3 ? $this->mediaRules() : []),
-        ]);
+        ];
+        $validator = Validator::make($content, $schemaVersion >= 4 ? $this->withContentKeys($rules) : $rules);
 
         $validator->after(function (LaravelValidator $validator) use ($content, $registry, $root, $schemaVersion, $knownSourceIds): void {
             if ($validator->errors()->isNotEmpty()) {
@@ -373,6 +391,96 @@ class ValidateContentFile
                 $validator->errors()->add("media.{$index}.path", __('The media path must be :path.', ['path' => $expected]));
             }
         }
+    }
+
+    /**
+     * Allow the optional `key` on every keyed entry (schema version 4, #8).
+     *
+     * @param  array<string, array<int, mixed>>  $rules
+     * @return array<string, array<int, mixed>>
+     */
+    protected function withContentKeys(array $rules): array
+    {
+        foreach (self::KEYED_ENTRIES as $entry) {
+            $rules[$entry] = array_map(
+                static fn (mixed $rule): mixed => is_string($rule) && str_starts_with($rule, 'array:') ? $rule.',key' : $rule,
+                $rules[$entry],
+            );
+            $rules["{$entry}.key"] = ['sometimes', 'string', 'uuid'];
+        }
+
+        return $rules;
+    }
+
+    /**
+     * Reject a key that appears more than once anywhere in the file (#8).
+     *
+     * `distinct` sieht nur eine Liste. Ein Schlüssel darf aber auch nicht in
+     * zwei Lektionen oder einmal im Zwischen-Check und einmal im Pool stehen,
+     * sonst wüsste ein Import nicht, welcher Eintrag gemeint ist.
+     *
+     * @param  array<string, mixed>  $content
+     */
+    protected function validateUniqueContentKeys(LaravelValidator $validator, array $content): void
+    {
+        $seen = [];
+
+        foreach ($this->contentKeysIn($content) as $path => $key) {
+            if (isset($seen[$key])) {
+                $validator->errors()->add($path, __('The key :key is already used at :path.', ['key' => $key, 'path' => $seen[$key]]));
+
+                continue;
+            }
+
+            $seen[$key] = $path;
+        }
+    }
+
+    /**
+     * Every `key` in the file with the path of its entry, in file order.
+     *
+     * @param  array<string, mixed>  $content
+     * @return array<string, string>
+     */
+    protected function contentKeysIn(array $content): array
+    {
+        $keys = [];
+        $collect = static function (array $entry, string $path) use (&$keys): void {
+            if (isset($entry['key'])) {
+                $keys["{$path}.key"] = $entry['key'];
+            }
+        };
+        $collectQuestion = static function (array $question, string $path) use ($collect): void {
+            $collect($question, $path);
+
+            foreach ($question['options'] as $optionIndex => $option) {
+                $collect($option, "{$path}.options.{$optionIndex}");
+            }
+        };
+
+        /** @var list<array<string, mixed>> $lessons */
+        $lessons = $content['lessons'];
+
+        foreach ($lessons as $lessonIndex => $lesson) {
+            $collect($lesson, "lessons.{$lessonIndex}");
+
+            foreach ($lesson['blocks'] as $blockIndex => $block) {
+                $collect($block, "lessons.{$lessonIndex}.blocks.{$blockIndex}");
+            }
+
+            foreach ($lesson['questions'] as $questionIndex => $question) {
+                $collectQuestion($question, "lessons.{$lessonIndex}.questions.{$questionIndex}");
+            }
+        }
+
+        /** @var list<array<string, mixed>> $poolQuestions */
+        $poolQuestions = $content['questions'];
+
+        foreach ($poolQuestions as $questionIndex => $question) {
+            $collectQuestion($question, "questions.{$questionIndex}");
+        }
+
+        return $keys;
     }
 
     /** @return array<string, array<int, mixed>> */
@@ -593,6 +701,10 @@ class ValidateContentFile
 
         if ($schemaVersion >= 3) {
             $this->validateMediaNames($validator, $content);
+        }
+
+        if ($schemaVersion >= 4) {
+            $this->validateUniqueContentKeys($validator, $content);
         }
 
         foreach ($lessons as $lessonIndex => $lesson) {

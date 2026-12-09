@@ -5,6 +5,7 @@ namespace App\Models;
 use Database\Factories\LessonFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -18,6 +19,7 @@ use Illuminate\Support\Carbon;
  * Pfad-Slug.
  *
  * @property int $id
+ * @property string $content_key stabiler Schlüssel für Export und Import (#8)
  * @property int $learning_path_id
  * @property string $title
  * @property int $position
@@ -29,11 +31,23 @@ use Illuminate\Support\Carbon;
  * @property-read Collection<int, LessonCompletion> $completions
  * @property-read LearningPath|null $learningPath  null, wenn der Pfad soft-gelöscht ist
  */
-#[Fillable(['learning_path_id', 'title', 'position', 'source_reference'])]
+#[Fillable(['content_key', 'learning_path_id', 'title', 'position', 'source_reference'])]
 class Lesson extends Model
 {
     /** @use HasFactory<LessonFactory> */
     use HasFactory;
+
+    use HasUuids;
+
+    /**
+     * Only `content_key` is a UUID; the primary key stays an integer.
+     *
+     * @return list<string>
+     */
+    public function uniqueIds(): array
+    {
+        return ['content_key'];
+    }
 
     /**
      * Get the path this lesson belongs to.

@@ -22,6 +22,10 @@ geschaltet und Gruppen zugewiesen hat. Diese Prüfung ersetzt der Skill nicht, e
 - **Webrecherche nur nach Rückfrage**, in zwei Schritten: vor der Suche und vor
   der Verwendung einer gefundenen Quelle.
 - **`status` ist überall `"draft"`.**
+- **Schlüssel (`key`) nie erfinden, ändern oder löschen.** Ein neuer Pfad
+  kommt ohne `key` aus. Trägt eine Datei aus einem Export schon Schlüssel,
+  bleiben sie an ihrem Eintrag, auch wenn er umsortiert oder verschoben wird;
+  neue Einträge bekommen keinen.
 
 ## Ablauf
 

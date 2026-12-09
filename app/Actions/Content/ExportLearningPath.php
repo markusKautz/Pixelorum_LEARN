@@ -25,6 +25,9 @@ use stdClass;
  * `status` ist immer `draft` (E4): Veröffentlichen und Freigeben bleiben
  * Handgriffe im Admin-UI.
  *
+ * Lektionen, Blöcke, Fragen und Optionen tragen ihren stabilen Schlüssel als
+ * `key` (#8), damit ein späterer Import sie wiedererkennt.
+ *
  * Hochgeladene Bilder reisen im ZIP-Bündel mit (DEV-14, {@see ContentBundle}).
  * Geprüft wird die Datei so, wie der Import sie nach dem Auflösen der Bündel
  * sieht, mit `/storage/lesson-media/<sha256>.<ext>`; ausgeliefert wird sie mit
@@ -219,6 +222,7 @@ class ExportLearningPath
     protected function lesson(Lesson $lesson): array
     {
         return [
+            'key' => $lesson->content_key,
             'position' => $lesson->position,
             'title' => $lesson->title,
             'source_reference' => $lesson->source_reference ?? [],
@@ -235,6 +239,7 @@ class ExportLearningPath
                 }
 
                 return [
+                    'key' => $block->content_key,
                     'position' => $block->position,
                     'type' => $block->type->value,
                     'content' => $content,
@@ -322,12 +327,14 @@ class ExportLearningPath
     protected function question(Question $question): array
     {
         return [
+            'key' => $question->content_key,
             'position' => $question->position,
             'type' => $question->type->value,
             'prompt' => $question->prompt,
             'explanation' => $question->explanation,
             'source_reference' => $question->source_reference ?? [],
             'options' => $question->options->sortBy('position')->values()->map(fn (QuestionOption $option): array => [
+                'key' => $option->content_key,
                 'position' => $option->position,
                 'label' => $option->label,
                 'is_correct' => (bool) $option->is_correct,

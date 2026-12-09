@@ -1,5 +1,5 @@
 {
-  "schema_version": 3,
+  "schema_version": 4,
   "slug": "http-grundlagen",
   "title": "HTTP-Grundlagen",
   "summary": "Wie Browser und Webserver über HTTP Anfragen und Antworten austauschen und was Methoden und Statuscodes dabei aussagen.",
