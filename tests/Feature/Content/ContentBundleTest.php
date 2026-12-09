@@ -155,7 +155,7 @@ test('a path with uploaded images exports as bundle with media block and bundle 
 
     expect($result['warnings'])->toBe([])
         ->and($result['filename'])->toBe('test-content-path.zip')
-        ->and($content['schema_version'])->toBe(3)
+        ->and($content['schema_version'])->toBe(4)
         ->and(array_keys($content))->toContain('media')
         ->and(array_search('media', array_keys($content), true))->toBe(array_search('sources', array_keys($content), true) + 1)
         ->and($content['media'])->toHaveCount(2)

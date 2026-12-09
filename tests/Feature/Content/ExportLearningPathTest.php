@@ -46,6 +46,45 @@ function sortKeysDeep(mixed $value): mixed
 }
 
 /**
+ * The content without its `key` fields, at any depth.
+ */
+function withoutContentKeys(mixed $value): mixed
+{
+    if (! is_array($value)) {
+        return $value;
+    }
+
+    unset($value['key']);
+
+    return array_map(withoutContentKeys(...), $value);
+}
+
+/**
+ * Every `key` of lessons, blocks, questions and options, in export order.
+ *
+ * @param  array<string, mixed>  $content
+ * @return list<string|null>
+ */
+function contentKeysOf(array $content): array
+{
+    $keys = [];
+    $questionKeys = function (array $question) use (&$keys): void {
+        $keys[] = $question['key'] ?? null;
+        array_push($keys, ...array_map(fn (array $option) => $option['key'] ?? null, $question['options']));
+    };
+
+    foreach ($content['lessons'] as $lesson) {
+        $keys[] = $lesson['key'] ?? null;
+        array_push($keys, ...array_map(fn (array $block) => $block['key'] ?? null, $lesson['blocks']));
+        array_map($questionKeys, $lesson['questions']);
+    }
+
+    array_map($questionKeys, $content['questions']);
+
+    return $keys;
+}
+
+/**
  * @return array{json: string, filename: string, warnings: list<string>}
  */
 function exportPath(LearningPath $path): array
@@ -67,14 +106,15 @@ test('the example file of the learn-content skill survives the round trip throug
         ->and($exported['schema_version'])->toBe(ValidateContentFile::SCHEMA_VERSION_CURRENT)
         ->and($exported)->not->toHaveKey('media')
         ->and($exported['sources'])->toBe($original['sources'])
-        ->and(sortKeysDeep(Arr::except($exported, ['schema_version', 'sources'])))
-        ->toBe(sortKeysDeep(Arr::except($original, ['schema_version', 'sources'])));
+        ->and(sortKeysDeep(withoutContentKeys(Arr::except($exported, ['schema_version', 'sources']))))
+        ->toBe(sortKeysDeep(Arr::except($original, ['schema_version', 'sources'])))
+        ->and(contentKeysOf($exported))->each->toBeUuid();
 });
 
 test('the export uses two-space indentation and ends with a newline', function () {
     $json = exportPath(importFixturePath())['json'];
 
-    expect($json)->toStartWith("{\n  \"schema_version\": 3,\n  \"slug\"")
+    expect($json)->toStartWith("{\n  \"schema_version\": 4,\n  \"slug\"")
         ->and($json)->toEndWith("}\n");
 });
 
@@ -101,7 +141,43 @@ test('an exported path can be uploaded again under a new slug', function () {
     $copy = app(ImportLearningPath::class)->create($exported);
     $copyExport = json_decode(exportPath($copy)['json'], true);
 
-    expect(Arr::except($copyExport, ['slug', 'position']))->toBe(Arr::except($exported, ['slug', 'position']));
+    expect(withoutContentKeys(Arr::except($copyExport, ['slug', 'position'])))
+        ->toBe(withoutContentKeys(Arr::except($exported, ['slug', 'position'])))
+        ->and(array_intersect(contentKeysOf($copyExport), contentKeysOf($exported)))->toBeEmpty();
+});
+
+test('a path imported again after its original was removed keeps the keys from the file', function () {
+    $path = importFixturePath();
+    $exported = json_decode(exportPath($path)['json'], true);
+    $path->forceDelete();
+
+    $reimported = json_decode(exportPath(app(ImportLearningPath::class)->create($exported))['json'], true);
+
+    expect(contentKeysOf($reimported))->toBe(contentKeysOf($exported));
+});
+
+test('a copy made because the slug is taken gets new keys', function () {
+    $path = importFixturePath();
+    $exported = json_decode(exportPath($path)['json'], true);
+
+    $copy = app(ImportLearningPath::class)->create($exported);
+
+    expect($copy->slug)->not->toBe($path->slug)
+        ->and(array_intersect(contentKeysOf(json_decode(exportPath($copy)['json'], true)), contentKeysOf($exported)))->toBeEmpty();
+});
+
+test('an import keeps the keys from the file and adds keys where the file has none', function () {
+    ContentSource::factory()->create(['source_id' => 'scriptum', 'title' => 'Scriptum']);
+    ContentSource::factory()->slides()->create(['source_id' => 'it-osi', 'title' => 'IT-OSI-Folien']);
+    $content = ContentFileFixture::valid();
+    $content['lessons'][0]['key'] = '01a25b19-0000-7000-8000-000000000001';
+    $content['questions'][0]['options'][1]['key'] = '01a25b19-0000-7000-8000-000000000002';
+
+    $exported = json_decode(exportPath(app(ImportLearningPath::class)->create($content))['json'], true);
+
+    expect($exported['lessons'][0]['key'])->toBe('01a25b19-0000-7000-8000-000000000001')
+        ->and($exported['questions'][0]['options'][1]['key'])->toBe('01a25b19-0000-7000-8000-000000000002')
+        ->and(contentKeysOf($exported))->each->toBeUuid();
 });
 
 test('a published and verified path is still exported as draft without review data', function () {

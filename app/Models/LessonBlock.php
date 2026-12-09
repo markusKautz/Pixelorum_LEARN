@@ -6,6 +6,7 @@ use App\Enums\LessonBlockType;
 use App\Rules\LessonBlockContent;
 use Database\Factories\LessonBlockFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -29,6 +30,7 @@ use Illuminate\Support\Facades\Validator;
  * die Factory liefert sie ab jetzt shape-konform.
  *
  * @property int $id
+ * @property string $content_key stabiler Schlüssel für Export und Import (#8)
  * @property int $lesson_id
  * @property LessonBlockType $type
  * @property array<string, mixed> $content
@@ -37,11 +39,23 @@ use Illuminate\Support\Facades\Validator;
  * @property Carbon|null $updated_at
  * @property-read Lesson $lesson
  */
-#[Fillable(['lesson_id', 'type', 'content', 'position'])]
+#[Fillable(['content_key', 'lesson_id', 'type', 'content', 'position'])]
 class LessonBlock extends Model
 {
     /** @use HasFactory<LessonBlockFactory> */
     use HasFactory;
+
+    use HasUuids;
+
+    /**
+     * Only `content_key` is a UUID; the primary key stays an integer.
+     *
+     * @return list<string>
+     */
+    public function uniqueIds(): array
+    {
+        return ['content_key'];
+    }
 
     /**
      * Get the lesson this block belongs to.

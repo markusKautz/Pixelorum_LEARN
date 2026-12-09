@@ -22,7 +22,7 @@ Zweifel entscheidet `php artisan lapp:content:validate --file=<datei>`.
 
 | Feld | Pflicht | Inhalt |
 | --- | --- | --- |
-| `schema_version` | ja | `3` |
+| `schema_version` | ja | `4` |
 | `slug` | ja | Kleinbuchstaben, Ziffern, Bindestriche: `http-grundlagen` |
 | `title` | ja | Pfadtitel, höchstens 255 Zeichen |
 | `summary` | nein | Ein bis zwei Sätze oder `null` |
@@ -40,10 +40,25 @@ Zweifel entscheidet `php artisan lapp:content:validate --file=<datei>`.
 Der Block `media` existiert nur in exportierten ZIP-Bündeln mit Bildern. Eine
 von Hand geschriebene Datei enthält ihn nicht.
 
+## Schlüssel
+
+Lektionen, Blöcke, Fragen und Optionen dürfen ein Feld `key` tragen, eine UUID,
+die LEARN vergibt und beim Export mitschreibt. Daran erkennt LEARN einen
+Eintrag wieder, auch wenn sich seine Position ändert. Regeln:
+
+- Eine von Hand geschriebene Datei enthält kein `key`; LEARN vergibt die
+  Schlüssel beim Import.
+- Vorhandene Schlüssel nie ändern, löschen oder einem anderen Eintrag geben.
+  Wird ein Eintrag umsortiert oder in eine andere Lektion verschoben, wandert
+  sein `key` mit.
+- Neue Einträge in einer exportierten Datei bekommen kein `key`.
+- Ein Schlüssel steht in einer Datei höchstens einmal.
+
 ## Lektion
 
 | Feld | Pflicht | Inhalt |
 | --- | --- | --- |
+| `key` | nein | Stabiler Schlüssel, siehe oben |
 | `position` | ja | Reihenfolge im Pfad |
 | `title` | ja | Lektionstitel |
 | `source_reference` | ja | Nicht leere Liste von Belegen, siehe `sources.md` |
@@ -52,7 +67,7 @@ von Hand geschriebene Datei enthält ihn nicht.
 
 ## Blöcke
 
-Jeder Block hat `position`, `type` und `content`. Der Inhalt von `content`
+Jeder Block hat `position`, `type` und `content`, dazu optional `key`. Der Inhalt von `content`
 hängt vom Typ ab; andere Felder als die genannten sind nicht erlaubt.
 
 | `type` | `content` | Hinweise |
@@ -101,12 +116,13 @@ dieselbe Form:
 
 | Feld | Pflicht | Inhalt |
 | --- | --- | --- |
+| `key` | nein | Stabiler Schlüssel, siehe oben |
 | `position` | ja | Eindeutig innerhalb der Liste |
 | `type` | ja | `single`, `multiple` oder `boolean` |
 | `prompt` | ja | Die Frage |
 | `explanation` | ja | Erklärung der richtigen Lösung, Markdown |
 | `source_reference` | ja | Nicht leere Liste von Belegen |
-| `options` | ja | Liste aus `position`, `label`, `is_correct` (JSON-Boolean) |
+| `options` | ja | Liste aus `position`, `label`, `is_correct` (JSON-Boolean), optional `key` |
 
 Regeln je Typ:
 

@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -21,6 +22,7 @@ use Illuminate\Support\Carbon;
  * Frage als Zwischen-Check an der Lektion gezeigt (Konzept d).
  *
  * @property int $id
+ * @property string $content_key stabiler Schlüssel für Export und Import (#8)
  * @property int|null $learning_path_id
  * @property int|null $lesson_id
  * @property QuestionType $type
@@ -36,6 +38,7 @@ use Illuminate\Support\Carbon;
  * @property-read Lesson|null $lesson
  */
 #[Fillable([
+    'content_key',
     'learning_path_id',
     'lesson_id',
     'type',
@@ -48,6 +51,18 @@ class Question extends Model
 {
     /** @use HasFactory<QuestionFactory> */
     use HasFactory;
+
+    use HasUuids;
+
+    /**
+     * Only `content_key` is a UUID; the primary key stays an integer.
+     *
+     * @return list<string>
+     */
+    public function uniqueIds(): array
+    {
+        return ['content_key'];
+    }
 
     /**
      * Filterwert der Lektions-Auswahl für „nur Fragen ohne Lektion“ — eine

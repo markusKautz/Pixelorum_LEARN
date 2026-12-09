@@ -57,8 +57,8 @@ test('an explicit version 1 is accepted', function () {
 test('a version newer than the installation is rejected before any structure rule', function () {
     // Ohne `lessons` scheiterte die Datei sonst an einer Strukturregel, die
     // den eigentlichen Grund verdeckt.
-    validateContent(['schema_version' => 4, 'slug' => 'zukunft']);
-})->throws(RuntimeException::class, 'pfad.json: schema_version: Schema-Version 4 ist neuer als diese Installation unterstützt (bis 3).');
+    validateContent(['schema_version' => 5, 'slug' => 'zukunft']);
+})->throws(RuntimeException::class, 'pfad.json: schema_version: Schema-Version 5 ist neuer als diese Installation unterstützt (bis 4).');
 
 test('a malformed schema version is rejected', function (mixed $version) {
     validateContent(['schema_version' => $version, ...ContentFileFixture::valid()]);
@@ -143,3 +143,52 @@ test('known source ids do not apply to version 2', function () {
 
     expect(validateContent($content, knownSourceIds: []))->toBe($content);
 });
+
+/**
+ * Die Fixture als Schema-Version 4 mit einem Schlüssel an jeder Art von Eintrag.
+ *
+ * @return array<string, mixed>
+ */
+function contentVersionFourWithKeys(): array
+{
+    $content = [...contentVersionTwo(), 'schema_version' => 4];
+    $content['lessons'][0]['key'] = '01a25b19-0000-7000-8000-000000000001';
+    $content['lessons'][0]['blocks'][0]['key'] = '01a25b19-0000-7000-8000-000000000002';
+    $content['lessons'][0]['questions'][0]['key'] = '01a25b19-0000-7000-8000-000000000003';
+    $content['lessons'][0]['questions'][0]['options'][0]['key'] = '01a25b19-0000-7000-8000-000000000004';
+    $content['questions'][0]['key'] = '01a25b19-0000-7000-8000-000000000005';
+    $content['questions'][0]['options'][0]['key'] = '01a25b19-0000-7000-8000-000000000006';
+
+    return $content;
+}
+
+test('a version 4 file with keys on lessons, blocks, questions and options is valid', function () {
+    $content = contentVersionFourWithKeys();
+
+    expect(validateContent($content))->toBe($content);
+});
+
+test('version 3 does not allow a key', function () {
+    $content = [...contentVersionTwo(), 'schema_version' => 3];
+    $content['lessons'][0]['key'] = '01a25b19-0000-7000-8000-000000000001';
+
+    validateContent($content);
+})->throws(RuntimeException::class, 'pfad.json: lessons.0:');
+
+test('version 4 rejects a key that is not a uuid', function (mixed $key) {
+    $content = contentVersionFourWithKeys();
+    $content['lessons'][0]['blocks'][0]['key'] = $key;
+
+    validateContent($content);
+})->with([
+    'freier Text' => 'block-1',
+    'Zahl' => 1,
+    'null' => null,
+])->throws(RuntimeException::class, 'pfad.json: lessons.0.blocks.0.key:');
+
+test('version 4 rejects a key used twice anywhere in the file', function () {
+    $content = contentVersionFourWithKeys();
+    $content['questions'][1]['key'] = $content['lessons'][0]['questions'][0]['key'];
+
+    validateContent($content);
+})->throws(RuntimeException::class, 'pfad.json: questions.1.key: Der Schlüssel 01a25b19-0000-7000-8000-000000000003 steht schon bei lessons.0.questions.0.key.');

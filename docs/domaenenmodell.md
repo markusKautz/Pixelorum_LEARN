@@ -20,6 +20,7 @@ mitarbeiten. Das vollständige Schema steht in `database/migrations`, die Modell
 | Antwort | `QuestionResponse` | Gewählte Optionen zu einer Frage innerhalb eines Versuchs. |
 | Lektionsabschluss | `LessonCompletion` | Ein_e Teilnehmer_in hat eine Lektion zu Ende gelesen. |
 | Quelle | `ContentSource` | Metadaten einer Lernquelle (`pdf`, `slides`, `web`), eindeutig über `source_id`. |
+| Schlüssel | Spalte `content_key` | Stabile UUID an Lektion, Block, Frage und Option. Bleibt bei Umsortieren und Bearbeiten gleich und reist als `key` im Content-Format, damit ein Import den Eintrag wiedererkennt. |
 | Beleg | Spalte `source_reference` | An Lektion und Frage: Liste aus `source_id` und genau einer Fundstelle (`page`, `slide` oder `section`). |
 | Gruppe | `Team` | Eine Lerngruppe; Teilnehmer_innen gehören genau einer an. Mitgliedschaft über `Membership` (`team_members`). |
 | Einladung | `TeamInvitation` | Offene Einladung in eine Gruppe, gültig 30 Tage. |
@@ -106,6 +107,7 @@ nicht, sondern speist nur den Hinweis „Seit Freigabe geändert“.
 | Teilnehmer_innen sehen nur Pfade, die ihrer Gruppe zugewiesen sind; das gilt für Pfad, Lektionen, Abschluss-Quiz, Weiterlernen und Fortschritt. | `LearningPath::visibleTo()`, `LearningPathPolicy`, `QuizPolicy` |
 | Die Gruppenauswertung zählt je Gruppe nur die Pfade, die diese Gruppe sieht. | `GroupProgressReport` |
 | Der Content-Import legt nur an; ein vorhandener Slug ergibt eine Kopie. Status und Freigabe setzt der Import selbst auf nicht sichtbar und ungeprüft, Gruppen weist er keine zu. | `ImportLearningPath::create()` |
+| Schlüssel sind je Tabelle eindeutig. Der Import übernimmt die Schlüssel der Datei nur für einen neuen Pfad, dessen Schlüssel alle frei sind; eine Kopie bekommt durchgehend neue. | Unique-Index auf `content_key`, `ImportLearningPath::create()` |
 | Reihenfolge-Änderungen an Pfaden laufen unter einem gemeinsamen Lock. | `ImportLearningPath::ORDER_LOCK` |
 | Ein Admin löscht in der Nutzerliste nicht sein eigenes Konto. Der letzte Admin lässt sich weder dort noch über die Selbstlöschung löschen; die verbindliche Prüfung sperrt die Admin-Zeilen in der Transaktion. | `User::isDeletableBy()`, `DeleteUser` |
 | Gespeichert werden nur Lernergebnisse, kein Nutzungsverhalten. Ausnahme mit Freigabe: Meldungen, die Teilnehmer_innen selbst abschicken. | `.ai/rules/app.md` |
@@ -118,7 +120,8 @@ Lernpfade reisen als JSON. Das Format beschreibt der Skill
 [`learn-content`](../.ai/skills/learn-content/references/format.md). Die Datei trägt
 eine `schema_version` (`ValidateContentFile::SCHEMA_VERSION_CURRENT`); ab Version 2
 steht ein `sources`-Block mit den Quellen in der Datei, Version 3 erlaubt Bilder im
-ZIP-Bündel. Eine Formatänderung, die ältere Leser falsch verstünden, braucht eine
+ZIP-Bündel, Version 4 die Schlüssel (`key`) an Lektionen, Blöcken, Fragen und
+Optionen. Eine Formatänderung, die ältere Leser falsch verstünden, braucht eine
 neue Version.
 
 Zur Laufzeit prüfen Formulare, Freigabe, Upload und Export Quellen gegen

@@ -29,6 +29,10 @@ use RuntimeException;
  * Der `sources`-Block (ab Schema-Version 2) landet in derselben Transaktion in
  * `content_sources`, siehe `SyncContentSources`. Eine Datei der Version 1
  * bringt keinen Block mit; ihre Quellen müssen dann schon bekannt sein.
+ *
+ * Stabile Schlüssel (`key`, ab Schema-Version 4, #8) übernimmt der Import nur
+ * für einen neuen Pfad, dessen Schlüssel noch frei sind. Sonst und für
+ * Einträge ohne `key` vergeben die Modelle neue.
  */
 class ImportLearningPath
 {
@@ -45,14 +49,23 @@ class ImportLearningPath
     public const ORDER_LOCK = 'learning-path-order';
 
     /**
+     * Whether the entries keep the keys from the file; set per `create()` call.
+     */
+    private bool $keepKeys = false;
+
+    /**
      * Create a brand new learning path from a validated content file (E1).
      *
      * Legt ausschließlich an. Ist der Slug schon vergeben — auch durch eine
      * soft-gelöschte Zeile —, entsteht eine Kopie mit zufälligem Anhang am Slug
      * und „(Kopie)“ im Titel, statt einen bestehenden Pfad zu überschreiben
      * oder einen gelöschten wiederzubeleben. Dadurch entsteht nie eine
-     * Zuordnung zwischen JSON-Position und bestehender Datenbankzeile, und der
-     * Upload braucht keinen stabilen Lektionsschlüssel.
+     * Zuordnung zwischen JSON-Position und bestehender Datenbankzeile.
+     *
+     * Die Schlüssel der Datei übernimmt nur ein Pfad, der keine Kopie ist und
+     * dessen Schlüssel alle noch frei sind (S4). Eine Kopie hängt so nie an den
+     * Schlüsseln ihres Originals; letzter Riegel ist der Unique-Index auf
+     * `content_key`.
      *
      * Status und Reviewstatus setzt der Import selbst, unabhängig vom
      * Dateiinhalt (E6): Freigeben und Veröffentlichen bleiben Handgriffe im
@@ -72,10 +85,14 @@ class ImportLearningPath
                 // Innerhalb von Riegel und Transaktion: Die Vorschau im
                 // Upload-Component kündigt die Kopie nur an, entschieden wird
                 // hier. Letzter Riegel bleibt der Unique-Index auf `slug`.
-                if ($this->isSlugTaken($slug)) {
+                $isCopy = $this->isSlugTaken($slug);
+
+                if ($isCopy) {
                     $slug = $this->freeCopySlug($slug);
                     $title = $this->copyTitle($title);
                 }
+
+                $this->keepKeys = ! $isCopy && ! $this->isAnyKeyTaken($daten);
 
                 $this->syncSources->handle($daten['sources'] ?? []);
 
@@ -120,6 +137,62 @@ class ImportLearningPath
     public function isSlugTaken(string $slug): bool
     {
         return LearningPath::withTrashed()->where('slug', $slug)->exists();
+    }
+
+    /**
+     * Whether any key in the file already belongs to a row of its kind (S4).
+     *
+     * @param  array<string, mixed>  $daten
+     */
+    protected function isAnyKeyTaken(array $daten): bool
+    {
+        $keys = ['lessons' => [], 'blocks' => [], 'questions' => [], 'options' => []];
+        $collectQuestion = static function (array $frage) use (&$keys): void {
+            $keys['questions'][] = $frage['key'] ?? null;
+
+            foreach ($frage['options'] ?? [] as $option) {
+                $keys['options'][] = $option['key'] ?? null;
+            }
+        };
+
+        foreach ($daten['lessons'] ?? [] as $lektion) {
+            $keys['lessons'][] = $lektion['key'] ?? null;
+
+            foreach ($lektion['blocks'] ?? [] as $block) {
+                $keys['blocks'][] = $block['key'] ?? null;
+            }
+
+            foreach ($lektion['questions'] ?? [] as $frage) {
+                $collectQuestion($frage);
+            }
+        }
+
+        foreach ($daten['questions'] ?? [] as $frage) {
+            $collectQuestion($frage);
+        }
+
+        $models = ['lessons' => Lesson::class, 'blocks' => LessonBlock::class, 'questions' => Question::class, 'options' => QuestionOption::class];
+
+        foreach ($models as $kind => $model) {
+            $taken = array_values(array_filter($keys[$kind], is_string(...)));
+
+            if ($taken !== [] && $model::whereIn('content_key', $taken)->exists()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * The key attribute for a new row: the file's key if it is kept, else none.
+     *
+     * @param  array<string, mixed>  $daten
+     * @return array{content_key?: string}
+     */
+    protected function keyFrom(array $daten): array
+    {
+        return $this->keepKeys && isset($daten['key']) ? ['content_key' => (string) $daten['key']] : [];
     }
 
     /**
@@ -177,6 +250,7 @@ class ImportLearningPath
         $lektion = Lesson::updateOrCreate(
             ['learning_path_id' => $pfad->id, 'position' => $daten['position']],
             [
+                ...$this->keyFrom($daten),
                 'title' => $daten['title'],
                 'source_reference' => $daten['source_reference'] ?? null,
             ]
@@ -186,6 +260,7 @@ class ImportLearningPath
             LessonBlock::updateOrCreate(
                 ['lesson_id' => $lektion->id, 'position' => $blockDaten['position']],
                 [
+                    ...$this->keyFrom($blockDaten),
                     'type' => $blockDaten['type'],
                     'content' => $blockDaten['content'],
                 ]
@@ -270,6 +345,7 @@ class ImportLearningPath
             : ['learning_path_id' => $pfad->id, 'lesson_id' => null, 'position' => $daten['position']];
 
         $frage = Question::updateOrCreate($schluessel, [
+            ...$this->keyFrom($daten),
             'learning_path_id' => $pfad->id,
             'lesson_id' => $lektion?->id,
             'type' => $daten['type'],
@@ -282,6 +358,7 @@ class ImportLearningPath
             QuestionOption::updateOrCreate(
                 ['question_id' => $frage->id, 'position' => $optionsDaten['position']],
                 [
+                    ...$this->keyFrom($optionsDaten),
                     'label' => $optionsDaten['label'],
                     'is_correct' => $optionsDaten['is_correct'] ?? false,
                 ]
