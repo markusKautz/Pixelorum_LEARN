@@ -57,8 +57,8 @@ test('an explicit version 1 is accepted', function () {
 test('a version newer than the installation is rejected before any structure rule', function () {
     // Ohne `lessons` scheiterte die Datei sonst an einer Strukturregel, die
     // den eigentlichen Grund verdeckt.
-    validateContent(['schema_version' => 5, 'slug' => 'zukunft']);
-})->throws(RuntimeException::class, 'pfad.json: schema_version: Schema-Version 5 ist neuer als diese Installation unterstützt (bis 4).');
+    validateContent(['schema_version' => 6, 'slug' => 'zukunft']);
+})->throws(RuntimeException::class, 'pfad.json: schema_version: Schema-Version 6 ist neuer als diese Installation unterstützt (bis 5).');
 
 test('a malformed schema version is rejected', function (mixed $version) {
     validateContent(['schema_version' => $version, ...ContentFileFixture::valid()]);
@@ -192,3 +192,84 @@ test('version 4 rejects a key used twice anywhere in the file', function () {
 
     validateContent($content);
 })->throws(RuntimeException::class, 'pfad.json: questions.1.key: Der Schlüssel 01a25b19-0000-7000-8000-000000000003 steht schon bei lessons.0.questions.0.key.');
+
+/**
+ * Eine Meldung, wie der Export sie schreibt.
+ *
+ * @return array<string, mixed>
+ */
+function exportedReport(string $key, ?string $context = 'quiz'): array
+{
+    return [
+        'key' => $key,
+        'category' => 'unclear',
+        'context' => $context,
+        'message' => 'Die zweite Option ist missverständlich.',
+        'status' => 'open',
+        'reported_at' => '2026-12-01',
+        'resolution_note' => null,
+    ];
+}
+
+/**
+ * Die Fixture als Schema-Version 5 mit Meldungen an Block, Zwischen-Check und Pool-Frage.
+ *
+ * @return array<string, mixed>
+ */
+function contentVersionFiveWithFeedback(): array
+{
+    $content = [...contentVersionFourWithKeys(), 'schema_version' => 5];
+    $content['lessons'][0]['blocks'][0]['feedback'] = [exportedReport('01a25b19-0000-7000-8000-000000000011', null)];
+    $content['lessons'][0]['questions'][0]['feedback'] = [exportedReport('01a25b19-0000-7000-8000-000000000012', 'lesson')];
+    $content['questions'][0]['feedback'] = [
+        exportedReport('01a25b19-0000-7000-8000-000000000013'),
+        [...exportedReport('01a25b19-0000-7000-8000-000000000014', 'practice'), 'status' => 'resolved', 'resolution_note' => 'Option umformuliert.'],
+    ];
+
+    return $content;
+}
+
+test('a version 5 file with feedback on blocks and questions is valid', function () {
+    $content = contentVersionFiveWithFeedback();
+
+    expect(validateContent($content))->toBe($content);
+});
+
+test('version 4 does not allow feedback', function () {
+    $content = contentVersionFourWithKeys();
+    $content['questions'][0]['feedback'] = [exportedReport('01a25b19-0000-7000-8000-000000000013')];
+
+    validateContent($content);
+})->throws(RuntimeException::class, 'pfad.json: questions.0:');
+
+test('version 5 rejects broken feedback', function (Closure $mutate, string $path) {
+    $content = contentVersionFiveWithFeedback();
+    $mutate($content);
+
+    expect(fn () => validateContent($content))->toThrow(RuntimeException::class, "pfad.json: {$path}");
+})->with([
+    'unbekannte Kategorie' => [function (array &$content): void {
+        $content['questions'][0]['feedback'][0]['category'] = 'langweilig';
+    }, 'questions.0.feedback.0.category'],
+    'unbekannter Status' => [function (array &$content): void {
+        $content['questions'][0]['feedback'][0]['status'] = 'done';
+    }, 'questions.0.feedback.0.status'],
+    'Datum mit Uhrzeit' => [function (array &$content): void {
+        $content['questions'][0]['feedback'][0]['reported_at'] = '2026-12-01 10:00:00';
+    }, 'questions.0.feedback.0.reported_at'],
+    'Ort an einem Block' => [function (array &$content): void {
+        $content['lessons'][0]['blocks'][0]['feedback'][0]['context'] = 'lesson';
+    }, 'lessons.0.blocks.0.feedback.0.context'],
+    'Schlüssel fehlt' => [function (array &$content): void {
+        unset($content['questions'][0]['feedback'][0]['key']);
+    }, 'questions.0.feedback.0.key'],
+    'Feld für eine Person' => [function (array &$content): void {
+        $content['questions'][0]['feedback'][0]['resolved_by'] = 1;
+    }, 'questions.0.feedback.0'],
+    'Pflichtfeld fehlt' => [function (array &$content): void {
+        unset($content['questions'][0]['feedback'][0]['resolution_note']);
+    }, 'questions.0.feedback.0.resolution_note'],
+    'Schlüssel einer Frage an einer Meldung' => [function (array &$content): void {
+        $content['questions'][0]['feedback'][0]['key'] = $content['questions'][0]['key'];
+    }, 'questions.0.feedback.0.key: Der Schlüssel'],
+]);

@@ -205,6 +205,14 @@ deiner Quizliste; ihre Antworten fließen aber in die Auswertung der Schwachstel
   ZIP. Gibt es Hindernisse für einen erneuten Upload, nennt LEARN sie vorher;
   herunterladen kannst du trotzdem („Trotzdem herunterladen“). Alle Pfade auf einmal
   exportiert `php artisan lapp:content:export --all`.
+- **Meldungen im Export:** Hat ein Pfad Meldungen, fragt der Export, welche
+  mitkommen: „Ohne Meldungen“, „Nur offene Meldungen“ (vorgewählt) oder „Alle
+  Meldungen“. Sie stehen in der Datei direkt am Block bzw. an der Frage, mit
+  Kategorie, Text, Status, Datum und deiner Notiz, nie mit Namen. So kannst du den
+  Pfad samt Meldungen überarbeiten lassen. Auf der Kommandozeile:
+  `--feedback=open` oder `--feedback=all`; ohne die Option exportiert LEARN keine
+  Meldungen. Lädst du eine solche Datei über „Lernpfad importieren“ hoch, entsteht
+  ein neuer Pfad ohne Meldungen.
 - **Löschen** verschiebt einen Pfad in den Papierkorb („Gelöschte Lernpfade“). Von
   dort holst du ihn mit „Wiederherstellen“ zurück, er landet am Ende der
   Reihenfolge. **„Endgültig löschen“** entfernt ihn samt Lektionen, Fragen, Quiz und

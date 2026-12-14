@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Actions\Content\BundleContentExport;
 use App\Actions\Content\ExportLearningPath;
+use App\Enums\FeedbackScope;
 use App\Models\LearningPath;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
@@ -13,7 +14,8 @@ use Illuminate\Support\Facades\File;
 #[Signature('lapp:content:export
     {slug? : Slug eines Lernpfades; auch ein Pfad im Papierkorb}
     {--all : Alle Lernpfade außerhalb des Papierkorbs exportieren}
-    {--dir= : Zielverzeichnis, Standard storage/app/private/content-export}')]
+    {--dir= : Zielverzeichnis, Standard storage/app/private/content-export}
+    {--feedback=none : Meldungen mitnehmen: none, open oder all}')]
 #[Description('Exportiert Lernpfade aus der Datenbank als Content-JSON')]
 class ExportContent extends Command
 {
@@ -23,10 +25,18 @@ class ExportContent extends Command
      * Warnungen ändern den Exit-Code nicht: Die Datei ist auch dann eine
      * brauchbare Sicherung, wenn sie so nicht wieder hochladbar wäre (E3).
      * Ein Pfad mit hochgeladenen Bildern wird zum ZIP-Bündel (DEV-14).
+     * Meldungen nur mit `--feedback=open` oder `all` (#25).
      */
     public function handle(ExportLearningPath $export, BundleContentExport $bundle): int
     {
         $slug = $this->argument('slug');
+        $feedback = FeedbackScope::tryFrom((string) $this->option('feedback'));
+
+        if ($feedback === null) {
+            $this->components->error('--feedback muss none, open oder all sein.');
+
+            return self::FAILURE;
+        }
 
         if (is_string($slug) === (bool) $this->option('all')) {
             $this->components->error('Entweder einen Slug oder --all angeben.');
@@ -56,7 +66,7 @@ class ExportContent extends Command
         File::ensureDirectoryExists($directory);
 
         foreach ($paths as $path) {
-            $result = $export->handle($path);
+            $result = $export->handle($path, $feedback);
             $target = rtrim($directory, '/').'/'.$result['filename'];
 
             if ($result['media'] === []) {

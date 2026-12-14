@@ -2,11 +2,13 @@
 
 namespace App\Actions\Content;
 
+use App\Enums\FeedbackScope;
 use App\Enums\LessonBlockType;
 use App\Models\ContentSource;
 use App\Models\LearningPath;
 use App\Models\Lesson;
 use App\Models\LessonBlock;
+use App\Models\ProblemReport;
 use App\Models\Question;
 use App\Models\QuestionOption;
 use App\Models\Quiz;
@@ -27,6 +29,10 @@ use stdClass;
  *
  * Lektionen, Blöcke, Fragen und Optionen tragen ihren stabilen Schlüssel als
  * `key` (#8), damit ein späterer Import sie wiedererkennt.
+ *
+ * Meldungen (#25) kommen nur auf Wunsch mit ({@see FeedbackScope}), als
+ * `feedback` am Block bzw. an der Frage. Nie mit Personenbezug: `resolved_by`
+ * und `resolved_at` bleiben draußen.
  *
  * Hochgeladene Bilder reisen im ZIP-Bündel mit (DEV-14, {@see ContentBundle}).
  * Geprüft wird die Datei so, wie der Import sie nach dem Auflösen der Bündel
@@ -64,12 +70,20 @@ class ExportLearningPath
      *
      * @return array{json: string, filename: string, warnings: list<string>, media: array<string, string>}
      */
-    public function handle(LearningPath $path): array
+    public function handle(LearningPath $path, FeedbackScope $feedback = FeedbackScope::None): array
     {
+        // Meldungen nur laden, wenn sie gewünscht sind: Ohne geladene Relation
+        // schreibt `feedback()` nichts. Alles in einem `load()`, ein zweiter
+        // Aufruf mit `questions.reports` lüde die Pool-Fragen ohne ihre
+        // Einschränkung neu.
+        $reports = fn ($query) => $query->whereIn('status', $feedback->statuses())->orderBy('created_at')->orderBy('id');
+        $withReports = $feedback !== FeedbackScope::None;
+
         $path->load([
             'lessons.blocks',
             'lessons.questions.options',
-            'questions' => fn ($query) => $query->whereNull('lesson_id')->with('options'),
+            ...($withReports ? ['lessons.blocks.reports' => $reports, 'lessons.questions.reports' => $reports] : []),
+            'questions' => fn ($query) => $query->whereNull('lesson_id')->with($withReports ? ['options', 'reports' => $reports] : ['options']),
             'finalQuiz.questions',
         ]);
 
@@ -243,6 +257,7 @@ class ExportLearningPath
                     'position' => $block->position,
                     'type' => $block->type->value,
                     'content' => $content,
+                    ...$this->feedback($block),
                 ];
             })->all(),
             'questions' => $lesson->questions->map(fn (Question $question): array => $this->question($question))->all(),
@@ -339,7 +354,30 @@ class ExportLearningPath
                 'label' => $option->label,
                 'is_correct' => (bool) $option->is_correct,
             ])->all(),
+            ...$this->feedback($question),
         ];
+    }
+
+    /**
+     * The `feedback` field of a block or question; empty without loaded reports.
+     *
+     * @return array{feedback?: list<array{key: string, category: string, context: string|null, message: string|null, status: string, reported_at: string|null, resolution_note: string|null}>}
+     */
+    protected function feedback(LessonBlock|Question $entry): array
+    {
+        if (! $entry->relationLoaded('reports') || $entry->reports->isEmpty()) {
+            return [];
+        }
+
+        return ['feedback' => array_values($entry->reports->map(fn (ProblemReport $report): array => [
+            'key' => $report->content_key,
+            'category' => $report->category->value,
+            'context' => $report->context?->value,
+            'message' => $report->message,
+            'status' => $report->status->value,
+            'reported_at' => $report->created_at?->format('Y-m-d'),
+            'resolution_note' => $report->resolution_note,
+        ])->all())];
     }
 
     /**

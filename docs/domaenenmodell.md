@@ -20,7 +20,7 @@ mitarbeiten. Das vollständige Schema steht in `database/migrations`, die Modell
 | Antwort | `QuestionResponse` | Gewählte Optionen zu einer Frage innerhalb eines Versuchs. |
 | Lektionsabschluss | `LessonCompletion` | Ein_e Teilnehmer_in hat eine Lektion zu Ende gelesen. |
 | Quelle | `ContentSource` | Metadaten einer Lernquelle (`pdf`, `slides`, `web`), eindeutig über `source_id`. |
-| Schlüssel | Spalte `content_key` | Stabile UUID an Lektion, Block, Frage und Option. Bleibt bei Umsortieren und Bearbeiten gleich und reist als `key` im Content-Format, damit ein Import den Eintrag wiedererkennt. |
+| Schlüssel | Spalte `content_key` | Stabile UUID an Lektion, Block, Frage, Option und Meldung. Bleibt bei Umsortieren und Bearbeiten gleich und reist als `key` im Content-Format, damit ein Import den Eintrag wiedererkennt. |
 | Beleg | Spalte `source_reference` | An Lektion und Frage: Liste aus `source_id` und genau einer Fundstelle (`page`, `slide` oder `section`). |
 | Gruppe | `Team` | Eine Lerngruppe; Teilnehmer_innen gehören genau einer an. Mitgliedschaft über `Membership` (`team_members`). |
 | Einladung | `TeamInvitation` | Offene Einladung in eine Gruppe, gültig 30 Tage. |
@@ -121,7 +121,8 @@ Lernpfade reisen als JSON. Das Format beschreibt der Skill
 eine `schema_version` (`ValidateContentFile::SCHEMA_VERSION_CURRENT`); ab Version 2
 steht ein `sources`-Block mit den Quellen in der Datei, Version 3 erlaubt Bilder im
 ZIP-Bündel, Version 4 die Schlüssel (`key`) an Lektionen, Blöcken, Fragen und
-Optionen. Eine Formatänderung, die ältere Leser falsch verstünden, braucht eine
+Optionen, Version 5 die Meldungen (`feedback`) an Blöcken und Fragen, ohne
+Personenbezug. Eine Formatänderung, die ältere Leser falsch verstünden, braucht eine
 neue Version.
 
 Zur Laufzeit prüfen Formulare, Freigabe, Upload und Export Quellen gegen

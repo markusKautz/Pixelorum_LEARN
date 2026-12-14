@@ -2,8 +2,12 @@
 
 namespace App\Actions\Content;
 
+use App\Actions\Learning\SubmitProblemReport;
 use App\Enums\LessonBlockType;
 use App\Enums\QuestionType;
+use App\Enums\ReportCategory;
+use App\Enums\ReportContext;
+use App\Enums\ReportStatus;
 use App\Enums\SourceKind;
 use App\Rules\LessonBlockContent;
 use App\Rules\QuestionOptionsMatchType;
@@ -39,13 +43,37 @@ use stdClass;
  * Bündel-Verweise: Die Bilder zeigen dann schon auf `/storage/lesson-media/…`.
  * Version 4 erlaubt das optionale Feld `key` an Lektionen, Blöcken, Fragen und
  * Optionen, den stabilen Schlüssel aus `content_key` (#8). Ein Schlüssel kommt
- * in einer Datei höchstens einmal vor.
+ * in einer Datei höchstens einmal vor. Version 5 erlaubt `feedback` an Blöcken
+ * und Fragen, die Meldungen aus dem Export (#25), ohne Personenbezug.
  */
 class ValidateContentFile
 {
     public const int SCHEMA_VERSION_MIN = 1;
 
-    public const int SCHEMA_VERSION_CURRENT = 4;
+    public const int SCHEMA_VERSION_CURRENT = 5;
+
+    /**
+     * The entries that may carry `feedback` from schema version 5 on (#25).
+     *
+     * @var list<string>
+     */
+    private const array FEEDBACK_ENTRIES = [
+        'lessons.*.blocks.*',
+        'lessons.*.questions.*',
+        'questions.*',
+    ];
+
+    /**
+     * The fields of one exported report (schema version 5, #25).
+     *
+     * @var list<string>
+     */
+    public const array FEEDBACK_FIELDS = ['key', 'category', 'context', 'message', 'status', 'reported_at', 'resolution_note'];
+
+    /**
+     * The longest resolution note the admin area stores.
+     */
+    public const int MAX_RESOLUTION_NOTE_LENGTH = 2000;
 
     /**
      * The entries that may carry a `key` from schema version 4 on (#8).
@@ -206,7 +234,8 @@ class ValidateContentFile
             ...($schemaVersion >= 2 ? $this->sourceRules() : []),
             ...($schemaVersion >= 3 ? $this->mediaRules() : []),
         ];
-        $validator = Validator::make($content, $schemaVersion >= 4 ? $this->withContentKeys($rules) : $rules);
+        $rules = $schemaVersion >= 4 ? $this->withContentKeys($rules) : $rules;
+        $validator = Validator::make($content, $schemaVersion >= 5 ? $this->withFeedback($rules) : $rules);
 
         $validator->after(function (LaravelValidator $validator) use ($content, $registry, $root, $schemaVersion, $knownSourceIds): void {
             if ($validator->errors()->isNotEmpty()) {
@@ -413,6 +442,38 @@ class ValidateContentFile
     }
 
     /**
+     * Allow the optional `feedback` list on blocks and questions (schema version 5, #25).
+     *
+     * An Blöcken gibt es keinen Ort der Meldung, `context` muss dort `null`
+     * sein.
+     *
+     * @param  array<string, array<int, mixed>>  $rules
+     * @return array<string, array<int, mixed>>
+     */
+    protected function withFeedback(array $rules): array
+    {
+        foreach (self::FEEDBACK_ENTRIES as $entry) {
+            $rules[$entry] = array_map(
+                static fn (mixed $rule): mixed => is_string($rule) && str_starts_with($rule, 'array:') ? $rule.',feedback' : $rule,
+                $rules[$entry],
+            );
+            $rules["{$entry}.feedback"] = ['sometimes', 'array', 'list'];
+            $rules["{$entry}.feedback.*"] = ['required', 'array:'.implode(',', self::FEEDBACK_FIELDS)];
+            $rules["{$entry}.feedback.*.key"] = ['required', 'string', 'uuid'];
+            $rules["{$entry}.feedback.*.category"] = ['required', Rule::enum(ReportCategory::class)];
+            $rules["{$entry}.feedback.*.context"] = $entry === 'lessons.*.blocks.*'
+                ? ['present', 'prohibited']
+                : ['present', 'nullable', Rule::enum(ReportContext::class)];
+            $rules["{$entry}.feedback.*.message"] = ['present', 'nullable', 'string', 'max:'.SubmitProblemReport::MAX_MESSAGE_LENGTH];
+            $rules["{$entry}.feedback.*.status"] = ['required', Rule::enum(ReportStatus::class)];
+            $rules["{$entry}.feedback.*.reported_at"] = ['required', 'date_format:Y-m-d'];
+            $rules["{$entry}.feedback.*.resolution_note"] = ['present', 'nullable', 'string', 'max:'.self::MAX_RESOLUTION_NOTE_LENGTH];
+        }
+
+        return $rules;
+    }
+
+    /**
      * Reject a key that appears more than once anywhere in the file (#8).
      *
      * `distinct` sieht nur eine Liste. Ein Schlüssel darf aber auch nicht in
@@ -448,6 +509,12 @@ class ValidateContentFile
         $collect = static function (array $entry, string $path) use (&$keys): void {
             if (isset($entry['key'])) {
                 $keys["{$path}.key"] = $entry['key'];
+            }
+
+            foreach ($entry['feedback'] ?? [] as $reportIndex => $report) {
+                if (isset($report['key'])) {
+                    $keys["{$path}.feedback.{$reportIndex}.key"] = $report['key'];
+                }
             }
         };
         $collectQuestion = static function (array $question, string $path) use ($collect): void {
@@ -563,6 +630,10 @@ class ValidateContentFile
                 continue;
             }
 
+            if (property_exists($block, 'feedback')) {
+                $this->validateRawObjectList($validator, $block->feedback, "{$blockPath}.feedback");
+            }
+
             $contentPath = "{$blockPath}.content";
             $content = $this->expectJsonObject($validator, $block->content ?? null, $contentPath);
 
@@ -616,6 +687,11 @@ class ValidateContentFile
             }
 
             $this->validateRawSourceReferences($validator, $question->source_reference ?? null, "{$questionPath}.source_reference");
+
+            if (property_exists($question, 'feedback')) {
+                $this->validateRawObjectList($validator, $question->feedback, "{$questionPath}.feedback");
+            }
+
             $options = $this->expectJsonList($validator, $question->options ?? null, "{$questionPath}.options");
 
             if ($options === null) {

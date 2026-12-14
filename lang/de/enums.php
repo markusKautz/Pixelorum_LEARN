@@ -73,4 +73,10 @@ return [
         'quiz' => 'Quiz',
     ],
 
+    'feedback_scope' => [
+        'none' => 'Ohne Meldungen',
+        'open' => 'Nur offene Meldungen',
+        'all' => 'Alle Meldungen',
+    ],
+
 ];

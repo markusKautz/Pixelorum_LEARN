@@ -22,7 +22,7 @@ Zweifel entscheidet `php artisan lapp:content:validate --file=<datei>`.
 
 | Feld | Pflicht | Inhalt |
 | --- | --- | --- |
-| `schema_version` | ja | `4` |
+| `schema_version` | ja | `5` |
 | `slug` | ja | Kleinbuchstaben, Ziffern, Bindestriche: `http-grundlagen` |
 | `title` | ja | Pfadtitel, höchstens 255 Zeichen |
 | `summary` | nein | Ein bis zwei Sätze oder `null` |
@@ -53,6 +53,25 @@ Eintrag wieder, auch wenn sich seine Position ändert. Regeln:
   sein `key` mit.
 - Neue Einträge in einer exportierten Datei bekommen kein `key`.
 - Ein Schlüssel steht in einer Datei höchstens einmal.
+
+## Meldungen
+
+Ein Export mit Meldungen trägt an Blöcken und Fragen eine Liste `feedback`: die
+Meldungen, die Teilnehmer_innen zu diesem Eintrag abgegeben haben. Eine von Hand
+geschriebene Datei enthält kein `feedback`.
+
+| Feld | Pflicht | Inhalt |
+| --- | --- | --- |
+| `key` | ja | Schlüssel der Meldung |
+| `category` | ja | `factually_wrong`, `unclear`, `display_broken`, `ambiguous` oder `wrong_solution` |
+| `context` | ja | Wo die Frage gemeldet wurde: `lesson`, `practice`, `quiz`; an Blöcken `null` |
+| `message` | ja | Text der Meldung oder `null` |
+| `status` | ja | `open`, `resolved` (erledigt) oder `dismissed` (nicht relevant) |
+| `reported_at` | ja | Datum der Meldung, `JJJJ-MM-TT` |
+| `resolution_note` | ja | Was geändert wurde oder warum die Meldung nicht zutrifft, sonst `null` |
+
+Meldungen sind anonym; die Datei nennt keine Personen. Wie sie abgearbeitet
+werden, steht in `SKILL.md` unter „Überarbeiten nach Meldungen“.
 
 ## Lektion
 

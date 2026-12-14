@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\FeedbackScope;
 use App\Enums\LessonBlockType;
 use App\Enums\PathStatus;
 use App\Enums\ProgressStatus;
@@ -20,6 +21,7 @@ dataset('content enum cases', function () {
         ReviewStatus::class,
         LessonBlockType::class,
         ProgressStatus::class,
+        FeedbackScope::class,
     ] as $enum) {
         foreach ($enum::cases() as $case) {
             yield class_basename($enum).'::'.$case->name => [$case];
@@ -27,7 +29,7 @@ dataset('content enum cases', function () {
     }
 });
 
-it('übersetzt jeden Enum-Case ins Deutsche', function (QuestionType|QuizKind|PathStatus|ReviewStatus|LessonBlockType|ProgressStatus $case) {
+it('übersetzt jeden Enum-Case ins Deutsche', function (QuestionType|QuizKind|PathStatus|ReviewStatus|LessonBlockType|ProgressStatus|FeedbackScope $case) {
     expect($case->label())
         ->not->toBe('')
         ->not->toStartWith('enums.');

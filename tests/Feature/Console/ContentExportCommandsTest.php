@@ -4,6 +4,7 @@ use App\Actions\Content\CollectContentSources;
 use App\Actions\Content\ImportLearningPath;
 use App\Actions\Content\ValidateContentFile;
 use App\Models\LearningPath;
+use App\Models\ProblemReport;
 use Illuminate\Support\Facades\File;
 use Tests\Support\ContentFileFixture;
 use Tests\Support\ContentSourceFixture;
@@ -27,8 +28,36 @@ test('a single path is exported into the target directory', function () {
 
     $exported = json_decode(File::get("{$this->exportDirectory}/test-content-path.json"), true);
 
-    expect($exported['schema_version'])->toBe(4)
+    expect($exported['schema_version'])->toBe(5)
         ->and(array_column($exported['sources'], 'source_id'))->toBe(['it-osi', 'scriptum']);
+});
+
+test('the export takes reports only with the feedback option', function (?string $option, array $expectedStatuses) {
+    ContentSourceFixture::store();
+    $path = app(ImportLearningPath::class)->create(ContentFileFixture::valid());
+    $block = $path->lessons()->sole()->blocks()->sole();
+    ProblemReport::factory()->forBlock($block)->create(['created_at' => '2026-12-01 09:00:00']);
+    ProblemReport::factory()->forBlock($block)->resolved()->create(['created_at' => '2026-12-02 09:00:00']);
+
+    $this->artisan('lapp:content:export', array_filter([
+        'slug' => 'test-content-path',
+        '--dir' => $this->exportDirectory,
+        '--feedback' => $option,
+    ]))->assertSuccessful();
+
+    $block = json_decode(File::get("{$this->exportDirectory}/test-content-path.json"), true)['lessons'][0]['blocks'][0];
+
+    expect(array_column($block['feedback'] ?? [], 'status'))->toBe($expectedStatuses);
+})->with([
+    'ohne Option' => [null, []],
+    'open' => ['open', ['open']],
+    'all' => ['all', ['open', 'resolved']],
+]);
+
+test('the export rejects an unknown feedback option', function () {
+    $this->artisan('lapp:content:export', ['--all' => true, '--dir' => $this->exportDirectory, '--feedback' => 'names'])
+        ->expectsOutputToContain('--feedback muss none, open oder all sein.')
+        ->assertFailed();
 });
 
 test('--all exports every live path and skips the trash', function () {
@@ -80,7 +109,7 @@ test('the upgrade turns a version 1 file into a grounded current file', function
     $after = File::get($file);
     $content = json_decode($after, true);
 
-    expect($content['schema_version'])->toBe(4)
+    expect($content['schema_version'])->toBe(5)
         ->and(array_keys($content))->toBe([
             'schema_version', 'slug', 'title', 'summary', 'objectives', 'position', 'difficulty',
             'estimated_minutes', 'pass_threshold', 'status', 'sources', 'lessons', 'questions', 'quiz',
@@ -91,7 +120,7 @@ test('the upgrade turns a version 1 file into a grounded current file', function
 
     // Nur eingefügt, nichts umformatiert: Ohne die neuen Zeilen bleibt der
     // alte Text übrig.
-    $removed = preg_replace('/^    "schema_version": 4,\n/m', '', $after);
+    $removed = preg_replace('/^    "schema_version": 5,\n/m', '', $after);
     $removed = preg_replace('/^    "sources": \[\n.*?^    \],\n/ms', '', $removed);
 
     expect($removed)->toBe($before);
@@ -113,7 +142,7 @@ test('an invalid file is left untouched by the upgrade', function () {
     expect(File::get($file))->toBe($before);
 });
 
-test('the upgrade only raises the version number of a version 2 or 3 file', function (int $version) {
+test('the upgrade only raises the version number of a version 2, 3 or 4 file', function (int $version) {
     ContentSourceFixture::bind();
     $collect = new CollectContentSources;
     $content = [
@@ -126,5 +155,5 @@ test('the upgrade only raises the version number of a version 2 or 3 file', func
 
     $this->artisan('lapp:content:upgrade', ['file' => [$file]])->assertSuccessful();
 
-    expect(File::get($file))->toBe(str_replace("\"schema_version\": {$version},", '"schema_version": 4,', $before));
-})->with([2, 3]);
+    expect(File::get($file))->toBe(str_replace("\"schema_version\": {$version},", '"schema_version": 5,', $before));
+})->with([2, 3, 4]);
