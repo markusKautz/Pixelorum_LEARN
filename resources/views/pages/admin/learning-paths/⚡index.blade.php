@@ -3,11 +3,13 @@
 use App\Actions\Content\ExportLearningPath;
 use App\Actions\Content\ReorderToPosition;
 use App\Actions\Content\SetPathStatus;
+use App\Enums\FeedbackScope;
 use App\Enums\PathStatus;
 use App\Enums\ReviewStatus;
 use App\Models\LearningPath;
 use App\Models\Lesson;
 use App\Models\LessonCompletion;
+use App\Models\ProblemReport;
 use App\Models\Question;
 use App\Models\QuestionResponse;
 use App\Models\Quiz;
@@ -37,6 +39,12 @@ new class extends Component {
     public array $exportWarnings = [];
 
     public ?string $exportPathSlug = null;
+
+    /** Ob der zu exportierende Pfad Meldungen hat (#25). */
+    public bool $exportHasReports = false;
+
+    /** Welche Meldungen der Export mitnimmt (#25), siehe FeedbackScope. */
+    public string $exportFeedback = 'open';
 
     public function createPath(): void
     {
@@ -120,7 +128,8 @@ new class extends Component {
     /**
      * Den Export anstoßen, wie in der Detailansicht (DEV-1, E3).
      *
-     * Ohne Warnungen direkt herunterladen, sonst erst das Modal mit der Liste.
+     * Ohne Warnungen und ohne Meldungen direkt herunterladen, sonst erst das
+     * Modal mit der Auswahl der Meldungen (#25) und der Liste der Warnungen.
      * Die Datei kommt dort trotzdem, weil sie zuerst eine Sicherung ist.
      */
     public function exportPath(ExportLearningPath $export, int $pathId): void
@@ -131,8 +140,10 @@ new class extends Component {
 
         $this->exportWarnings = $export->handle($path)['warnings'];
         $this->exportPathSlug = $path->slug;
+        $this->exportHasReports = ProblemReport::where('learning_path_id', $path->id)->exists();
+        $this->exportFeedback = FeedbackScope::Open->value;
 
-        if ($this->exportWarnings === []) {
+        if ($this->exportWarnings === [] && ! $this->exportHasReports) {
             $this->redirectRoute('admin.learning-paths.export', ['learningPath' => $path->slug]);
 
             return;
@@ -734,38 +745,12 @@ new class extends Component {
         </flux:modal>
     @endforeach
 
-    <flux:modal name="export-path" focusable class="max-w-2xl">
-        <div class="space-y-6">
-            <div>
-                <flux:heading size="lg">{{ __('Export') }}</flux:heading>
-                <flux:subheading>
-                    {{ __('The file is a complete backup of the content, but it cannot be uploaded again as it is:') }}
-                </flux:subheading>
-            </div>
-
-            <ul class="list-disc space-y-1 ps-5 text-sm text-zinc-700 dark:text-zinc-300" data-test="export-warnings">
-                @foreach ($exportWarnings as $warning)
-                    <li wire:key="export-warning-{{ $loop->index }}" class="break-words">{{ $warning }}</li>
-                @endforeach
-            </ul>
-
-            <div class="flex justify-end space-x-2 rtl:space-x-reverse">
-                <flux:modal.close>
-                    <flux:button variant="filled">{{ __('Cancel') }}</flux:button>
-                </flux:modal.close>
-                @if ($exportPathSlug !== null)
-                    <flux:button
-                        variant="primary"
-                        icon="arrow-down-tray"
-                        :href="route('admin.learning-paths.export', ['learningPath' => $exportPathSlug])"
-                        data-test="export-download-link"
-                    >
-                        {{ __('Download anyway') }}
-                    </flux:button>
-                @endif
-            </div>
-        </div>
-    </flux:modal>
+    <x-admin.export-path-modal
+        :slug="$exportPathSlug"
+        :warnings="$exportWarnings"
+        :has-reports="$exportHasReports"
+        :feedback="$exportFeedback"
+    />
 
     <flux:modal name="create-learning-path" :show="$errors->isNotEmpty()" focusable class="max-w-lg">
         <form wire:submit="createPath" class="space-y-6">

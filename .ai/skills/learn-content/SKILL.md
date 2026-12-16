@@ -112,6 +112,26 @@ Dem Nutzer liefern:
   Belege in der Freigabeansicht prüfen, freigeben, sichtbar schalten, Gruppen
   zuweisen
 
+## Überarbeiten nach Meldungen
+
+Kommt ein Export mit `feedback` (Format in `references/format.md`), ist der Auftrag
+die Überarbeitung des Pfades, nicht ein neuer Pfad. Die Regeln oben gelten weiter,
+auch die Belegpflicht für jede geänderte Aussage.
+
+- Jede Meldung mit `status` `open` lesen und den Eintrag, an dem sie steht,
+  überarbeiten.
+- Danach `status` auf `resolved` setzen und in `resolution_note` knapp festhalten,
+  was geändert wurde. Trifft eine Meldung nicht zu, `dismissed` und in
+  `resolution_note` begründen. Ist eine Meldung unklar, nachfragen statt zu raten.
+- Meldungen nie anlegen oder löschen, ihren `key`, `category`, `context`,
+  `message` und `reported_at` nie ändern.
+- Abgeschlossene Meldungen (`resolved`, `dismissed`) nur als Hinweis lesen; ihre
+  Notiz sagt, was schon geändert wurde.
+- Beim Übergeben auflisten, welche Meldungen wie abgearbeitet wurden.
+
+In LEARN kommen die Statuswechsel erst mit „Aktualisierung hochladen“ an; der
+normale Upload legt einen neuen Pfad an und übergeht `feedback`.
+
 ## Referenzen
 
 | Datei | Laden, wenn |

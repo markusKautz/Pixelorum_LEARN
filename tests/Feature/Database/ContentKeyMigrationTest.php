@@ -2,6 +2,7 @@
 
 use App\Models\Lesson;
 use App\Models\LessonBlock;
+use App\Models\ProblemReport;
 use App\Models\Question;
 use App\Models\QuestionOption;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -65,4 +66,20 @@ it('verbietet denselben Schlüssel an zwei Lektionen', function () {
 
     expect(fn () => Lesson::factory()->create(['content_key' => $lesson->content_key]))
         ->toThrow(UniqueConstraintViolationException::class);
+});
+
+it('gibt bestehenden Meldungen je einen eigenen Schlüssel und lässt sie sonst unverändert', function () {
+    $offen = ProblemReport::factory()->create();
+    $erledigt = ProblemReport::factory()->forQuestion()->resolved()->create(['resolution_note' => 'Option umformuliert.']);
+
+    $migration = require database_path('migrations/2026_12_14_122345_add_content_key_to_problem_reports_table.php');
+    $migration->down();
+    $migration->up();
+
+    $keys = DB::table('problem_reports')->pluck('content_key');
+
+    expect($keys->all())->each->toBeUuid()
+        ->and($keys->unique())->toHaveCount(2)
+        ->and($offen->fresh()->only(['lesson_block_id', 'status', 'message']))->toBe($offen->only(['lesson_block_id', 'status', 'message']))
+        ->and($erledigt->fresh()->resolution_note)->toBe('Option umformuliert.');
 });

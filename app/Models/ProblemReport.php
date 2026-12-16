@@ -9,6 +9,7 @@ use Database\Factories\ProblemReportFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -23,6 +24,7 @@ use Illuminate\Support\Carbon;
  * dem Zählen und Filtern; eine Frage ohne Pfad hinterlässt `null`.
  *
  * @property int $id
+ * @property string $content_key stabiler Schlüssel für Export und Import (#25)
  * @property int|null $lesson_block_id
  * @property int|null $question_id
  * @property int|null $learning_path_id
@@ -41,6 +43,7 @@ use Illuminate\Support\Carbon;
  * @property-read User|null $resolver
  */
 #[Fillable([
+    'content_key',
     'lesson_block_id',
     'question_id',
     'learning_path_id',
@@ -56,6 +59,18 @@ class ProblemReport extends Model
 {
     /** @use HasFactory<ProblemReportFactory> */
     use HasFactory;
+
+    use HasUuids;
+
+    /**
+     * Only `content_key` is a UUID; the primary key stays an integer.
+     *
+     * @return list<string>
+     */
+    public function uniqueIds(): array
+    {
+        return ['content_key'];
+    }
 
     /**
      * Spiegelt den DB-Default, damit der Enum-Cast auch ohne refresh() greift.
