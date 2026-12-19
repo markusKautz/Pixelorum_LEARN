@@ -264,6 +264,18 @@ legt die Checkbox „Name von Teilnehmer_in änderbar“ fest, ob die Person ihn
 Profil selbst ändern darf. Sie folgt nur deiner Auswahl, eine Namensänderung allein
 ändert sie nicht. Wurde der Name bei der Einladung vorgegeben, ist sie zunächst aus.
 
+Hat jemand das Passwort vergessen, erzeugst du mit „Passwort-Link“ (Schlüssel-Symbol)
+einen Link, mit dem die Person selbst ein neues Passwort wählt; du erfährst es nie.
+Der Link erscheint nach der Bestätigung einmal zum Kopieren und gilt **24 Stunden**,
+gib ihn nur an diese Person weiter. Ist ein Mailserver eingerichtet, bekommt sie
+zusätzlich die normale Mail zum Zurücksetzen; der Dialog sagt dir, ob eine Mail
+ging. Das bisherige Passwort gilt, bis der Link benutzt wird, und ein neuer Link
+macht den vorherigen ungültig. Mit dem neuen Passwort werden alle anderen Sitzungen
+des Kontos abgemeldet, Passkeys und Zwei-Faktor-Anmeldung bleiben. Das geht für
+Teilnehmer_innen und andere Admins, nicht für dein eigenes Konto (das Passwort
+änderst du in den Einstellungen). Kommt kein Admin mehr hinein, gibt
+`php artisan lapp:password-link <E-Mail>` auf dem Server den Link aus.
+
 Mehrere Teilnehmer_innen löschst du gemeinsam: Hake sie in der Liste an oder wähle über
 das Kästchen im Tabellenkopf alle Teilnehmer_innen der aktuellen Seite, dann „Ausgewählte
 löschen“. Der Dialog nennt bis zu zehn Namen und die Summe der erledigten Lektionen
