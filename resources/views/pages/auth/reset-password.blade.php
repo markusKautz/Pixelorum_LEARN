@@ -17,7 +17,9 @@
                 :label="__('Email')"
                 type="email"
                 required
+                readonly
                 autocomplete="email"
+                data-test="reset-password-email"
             />
 
             <!-- Password -->
