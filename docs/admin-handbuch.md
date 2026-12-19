@@ -213,6 +213,21 @@ deiner Quizliste; ihre Antworten fließen aber in die Auswertung der Schwachstel
   `--feedback=open` oder `--feedback=all`; ohne die Option exportiert LEARN keine
   Meldungen. Lädst du eine solche Datei über „Lernpfad importieren“ hoch, entsteht
   ein neuer Pfad ohne Meldungen.
+- **„Aktualisierung hochladen“** (Pfeil nach oben auf der Bearbeitungsseite) spielt
+  einen überarbeiteten Export in denselben Pfad zurück. LEARN erkennt Lektionen,
+  Blöcke und Fragen an ihren Schlüsseln, auch wenn sie umsortiert wurden; Einträge
+  ohne Schlüssel kommen neu dazu, Einträge, die in der Datei fehlen, werden
+  entfernt. Die Datei muss ein Export dieses Pfades sein (gleicher Name, mit
+  Schlüsseln, keine Einträge anderer Pfade), sonst ändert LEARN nichts und nennt
+  den Grund. Vor dem Schreiben zeigt die Vorschau, was neu, geändert, verschoben
+  und entfernt wird. Hängen an entfernten Einträgen Meldungen, Antworten oder
+  Abschlüsse, musst du das ausdrücklich bestätigen. Gespeicherte Ergebnisse
+  bleiben: Alte Antworten und bestandene Quizze werden nicht neu bewertet, eine
+  neue Lektion ist für alle offen. Meldungen, die in der Datei von „offen“ auf
+  „erledigt“ oder „nicht relevant“ stehen, übernimmt LEARN mit Notiz und dir als
+  Bearbeiter_in; andere Statuswechsel und neue Meldungen aus der Datei nicht. Der
+  Pfad wird danach wieder zum Entwurf, seine Freigabe ist zurückgesetzt, die
+  Gruppenzuweisungen bleiben. Prüfe und veröffentliche ihn erneut.
 - **Löschen** verschiebt einen Pfad in den Papierkorb („Gelöschte Lernpfade“). Von
   dort holst du ihn mit „Wiederherstellen“ zurück, er landet am Ende der
   Reihenfolge. **„Endgültig löschen“** entfernt ihn samt Lektionen, Fragen, Quiz und
