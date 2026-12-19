@@ -129,8 +129,10 @@ auch die Belegpflicht für jede geänderte Aussage.
   Notiz sagt, was schon geändert wurde.
 - Beim Übergeben auflisten, welche Meldungen wie abgearbeitet wurden.
 
-In LEARN kommen die Statuswechsel erst mit „Aktualisierung hochladen“ an; der
-normale Upload legt einen neuen Pfad an und übergeht `feedback`.
+Die Datei geht über „Aktualisierung hochladen“ auf der Bearbeitungsseite des
+Pfades zurück. LEARN übernimmt dabei nur den Wechsel von `open` auf `resolved`
+oder `dismissed`; der normale Upload legt einen neuen Pfad an und übergeht
+`feedback`.
 
 ## Referenzen
 

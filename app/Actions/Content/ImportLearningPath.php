@@ -24,7 +24,8 @@ use RuntimeException;
  * Schreibt eine geprüfte Content-JSON als neuen Lernpfad in die Datenbank.
  *
  * Aufrufer ist der Admin-Upload. Er legt über `create()` ausschließlich neue
- * Pfade an; Korrekturen an einem importierten Pfad laufen im Admin-UI.
+ * Pfade an; Korrekturen an einem importierten Pfad laufen im Admin-UI oder
+ * über „Aktualisierung hochladen“ (`UpdateLearningPath`, #25).
  *
  * Der `sources`-Block (ab Schema-Version 2) landet in derselben Transaktion in
  * `content_sources`, siehe `SyncContentSources`. Eine Datei der Version 1

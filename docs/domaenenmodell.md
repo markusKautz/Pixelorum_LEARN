@@ -108,6 +108,7 @@ nicht, sondern speist nur den Hinweis „Seit Freigabe geändert“.
 | Die Gruppenauswertung zählt je Gruppe nur die Pfade, die diese Gruppe sieht. | `GroupProgressReport` |
 | Der Content-Import legt nur an; ein vorhandener Slug ergibt eine Kopie. Status und Freigabe setzt der Import selbst auf nicht sichtbar und ungeprüft, Gruppen weist er keine zu. | `ImportLearningPath::create()` |
 | Schlüssel sind je Tabelle eindeutig. Der Import übernimmt die Schlüssel der Datei nur für einen neuen Pfad, dessen Schlüssel alle frei sind; eine Kopie bekommt durchgehend neue. | Unique-Index auf `content_key`, `ImportLearningPath::create()` |
+| Eine Aktualisierung ordnet über die Schlüssel zu: gleicher Schlüssel ist derselbe Eintrag, ohne Schlüssel neu, am Pfad, aber nicht in der Datei entfernt. Sie nimmt nur Dateien dieses Pfades an und übernimmt von Meldungen nur den Wechsel von offen auf abgeschlossen. | `UpdateLearningPath` |
 | Reihenfolge-Änderungen an Pfaden laufen unter einem gemeinsamen Lock. | `ImportLearningPath::ORDER_LOCK` |
 | Ein Admin löscht in der Nutzerliste nicht sein eigenes Konto. Der letzte Admin lässt sich weder dort noch über die Selbstlöschung löschen; die verbindliche Prüfung sperrt die Admin-Zeilen in der Transaktion. | `User::isDeletableBy()`, `DeleteUser` |
 | Gespeichert werden nur Lernergebnisse, kein Nutzungsverhalten. Ausnahme mit Freigabe: Meldungen, die Teilnehmer_innen selbst abschicken. | `.ai/rules/app.md` |

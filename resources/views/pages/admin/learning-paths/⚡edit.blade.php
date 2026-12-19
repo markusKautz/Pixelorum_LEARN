@@ -506,6 +506,12 @@ new class extends Component {
                 <flux:button variant="ghost" icon="arrow-down-tray" wire:click="export" data-test="export-path-button" />
             </flux:tooltip>
 
+            <flux:modal.trigger name="update-learning-path">
+                <flux:tooltip :content="__('Upload an update')">
+                    <flux:button variant="ghost" icon="arrow-up-tray" data-test="update-path-button" />
+                </flux:tooltip>
+            </flux:modal.trigger>
+
             <flux:modal.trigger name="delete-path">
                 <flux:tooltip :content="__('Delete learning path')">
                     <flux:button variant="ghost" icon="trash" data-test="delete-path-button" />
@@ -840,6 +846,8 @@ new class extends Component {
             </div>
         </form>
     </flux:modal>
+
+    <livewire:pages::admin.learning-paths.update-path-modal :learning-path="$learningPath" />
 
     <x-admin.export-path-modal
         :slug="$learningPath->slug"
