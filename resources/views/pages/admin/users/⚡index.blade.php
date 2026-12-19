@@ -2,6 +2,7 @@
 
 use App\Actions\Analytics\ComputeLastActivity;
 use App\Actions\Users\CreateAdmin;
+use App\Actions\Users\CreatePasswordResetLink;
 use App\Actions\Users\DeleteUser;
 use App\Actions\Users\DeleteUsers;
 use App\Concerns\ProfileValidationRules;
@@ -21,6 +22,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Livewire\WithPagination;
 
@@ -71,6 +73,24 @@ new class extends Component {
 
     /** Die Checkbox „Name von Teilnehmer_in änderbar“, das Gegenteil von `name_locked`. */
     public bool $nameChangeable = true;
+
+    /** Für wen der Dialog „Passwort-Link“ gerade offen ist (#57). */
+    public ?int $passwordLinkUserId = null;
+
+    /**
+     * Der erzeugte Link; leer, solange der Dialog noch um Bestätigung fragt.
+     *
+     * Er lebt nur, solange der Dialog offen ist, und wird beim Schließen
+     * geleert. Gespeichert ist er nirgends außer als Hash beim Broker.
+     */
+    #[Locked]
+    public string $passwordLinkUrl = '';
+
+    #[Locked]
+    public string $passwordLinkExpiresAt = '';
+
+    #[Locked]
+    public bool $passwordLinkMailed = false;
 
     /**
      * Anders als die Geschwister-Listen autorisiert diese Seite schon beim
@@ -466,6 +486,56 @@ new class extends Component {
         Flux::toast(variant: 'success', text: __('Name updated.'));
     }
 
+    /**
+     * Den Dialog „Passwort-Link“ für ein Konto öffnen; erzeugt wird erst nach
+     * der Bestätigung, damit ein Fehlklick keinen gültigen Link hinterlässt.
+     */
+    public function confirmPasswordLink(int $userId): void
+    {
+        Gate::authorize('admin');
+
+        $user = User::query()->findOrFail($userId);
+
+        abort_if($user->is(Auth::user()), 403);
+
+        $this->resetPasswordLink();
+        $this->passwordLinkUserId = $user->id;
+
+        $this->modal('password-link')->show();
+    }
+
+    #[Computed]
+    public function passwordLinkUser(): ?User
+    {
+        return $this->passwordLinkUserId === null ? null : User::find($this->passwordLinkUserId);
+    }
+
+    public function createPasswordLink(CreatePasswordResetLink $createPasswordResetLink): void
+    {
+        Gate::authorize('admin');
+
+        $user = $this->passwordLinkUser;
+
+        abort_if($user === null, 404);
+
+        try {
+            $link = $createPasswordResetLink->handle($user, Auth::user());
+        } catch (\InvalidArgumentException) {
+            abort(403);
+        }
+
+        $this->passwordLinkUrl = $link['url'];
+        $this->passwordLinkExpiresAt = $link['expires_at']->format('d.m.Y H:i');
+        $this->passwordLinkMailed = $link['mailed'];
+    }
+
+    public function resetPasswordLink(): void
+    {
+        $this->reset('passwordLinkUserId', 'passwordLinkUrl', 'passwordLinkExpiresAt', 'passwordLinkMailed');
+
+        unset($this->passwordLinkUser);
+    }
+
     private function closeDeleteModal(): void
     {
         $this->deletingId = null;
@@ -622,6 +692,18 @@ new class extends Component {
                                 />
                             </flux:tooltip>
 
+                            @if (! $user->is(auth()->user()))
+                                <flux:tooltip :content="__('Password link')">
+                                    <flux:button
+                                        variant="ghost"
+                                        size="sm"
+                                        icon="key"
+                                        wire:click="confirmPasswordLink({{ $user->id }})"
+                                        data-test="user-password-link-button"
+                                    />
+                                </flux:tooltip>
+                            @endif
+
                             @if ($user->isDeletableBy(auth()->user()))
                                 <flux:tooltip :content="__('Delete')">
                                     <flux:button
@@ -697,6 +779,50 @@ new class extends Component {
                 </flux:button>
             </div>
         </form>
+    </flux:modal>
+
+    <flux:modal name="password-link" class="max-w-lg" @close="resetPasswordLink" data-test="password-link-modal">
+        @if ($this->passwordLinkUser !== null)
+            <div class="space-y-6">
+                <div>
+                    <flux:heading size="lg">{{ __('Password link for :name', ['name' => $this->passwordLinkUser->name]) }}</flux:heading>
+                    <flux:subheading>{{ $this->passwordLinkUser->email }}</flux:subheading>
+                </div>
+
+                @if ($passwordLinkUrl === '')
+                    <flux:text>
+                        {{ __('With this link the person chooses a new password. The current password stays valid until the link is used, and an earlier link stops working. When the new password is set, all other sessions of the account are signed out; passkeys and two-factor authentication stay.') }}
+                    </flux:text>
+
+                    <div class="flex justify-end space-x-2 rtl:space-x-reverse">
+                        <flux:modal.close>
+                            <flux:button variant="filled">{{ __('Cancel') }}</flux:button>
+                        </flux:modal.close>
+                        <flux:button variant="primary" wire:click="createPasswordLink" data-test="password-link-create">
+                            {{ __('Create link') }}
+                        </flux:button>
+                    </div>
+                @else
+                    <flux:input :value="$passwordLinkUrl" readonly copyable :label="__('Link')" data-test="password-link-url" />
+
+                    <flux:text data-test="password-link-expiry">
+                        {{ __('Valid until :date. The link is shown only now; pass it on only to this person.', ['date' => $passwordLinkExpiresAt]) }}
+                    </flux:text>
+
+                    <flux:callout icon="envelope" :variant="$passwordLinkMailed ? 'success' : 'secondary'" data-test="password-link-mail">
+                        <flux:callout.text>
+                            {{ $passwordLinkMailed ? __('The reset email was sent as well.') : __('No email was sent. Pass the link on yourself.') }}
+                        </flux:callout.text>
+                    </flux:callout>
+
+                    <div class="flex justify-end">
+                        <flux:modal.close>
+                            <flux:button variant="primary">{{ __('Done') }}</flux:button>
+                        </flux:modal.close>
+                    </div>
+                @endif
+            </div>
+        @endif
     </flux:modal>
 
     <flux:modal name="bulk-delete-users" class="max-w-lg" data-test="bulk-delete-modal">

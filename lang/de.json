@@ -854,5 +854,15 @@
     "I have checked the removals. Reports, answers and completions on removed entries are deleted.": "Ich habe die Entfernungen geprüft. Meldungen, Antworten und Abschlüsse an entfernten Einträgen werden gelöscht.",
     "Update now": "Jetzt aktualisieren",
     "The learning path changed since the preview. Please check the new preview.": "Der Lernpfad hat sich seit der Vorschau geändert. Prüfe bitte die neue Vorschau.",
-    "Another update of this learning path is still running. Please try again.": "Eine andere Aktualisierung dieses Lernpfades läuft noch. Bitte versuche es erneut."
+    "Another update of this learning path is still running. Please try again.": "Eine andere Aktualisierung dieses Lernpfades läuft noch. Bitte versuche es erneut.",
+    "Change your own password under Settings.": "Dein eigenes Passwort änderst du unter Einstellungen.",
+    "Password link": "Passwort-Link",
+    "Password link for :name": "Passwort-Link für :name",
+    "With this link the person chooses a new password. The current password stays valid until the link is used, and an earlier link stops working. When the new password is set, all other sessions of the account are signed out; passkeys and two-factor authentication stay.": "Mit diesem Link wählt die Person ein neues Passwort. Das bisherige Passwort gilt, bis der Link benutzt wird, ein früherer Link wird ungültig. Sobald das neue Passwort gesetzt ist, werden alle anderen Sitzungen des Kontos abgemeldet; Passkeys und Zwei-Faktor-Anmeldung bleiben.",
+    "Create link": "Link erzeugen",
+    "Link": "Link",
+    "Valid until :date. The link is shown only now; pass it on only to this person.": "Gültig bis :date. Der Link wird nur jetzt angezeigt; gib ihn nur an diese Person weiter.",
+    "The reset email was sent as well.": "Die Mail zum Zurücksetzen wurde zusätzlich verschickt.",
+    "No email was sent. Pass the link on yourself.": "Es wurde keine Mail verschickt. Gib den Link selbst weiter.",
+    "Done": "Fertig"
 }

@@ -50,6 +50,7 @@ Link `php artisan storage:link` oder eine entsprechende Regel im Webserver.
 | Befehl | Zweck |
 | --- | --- |
 | `lapp:make-admin` | Ersteinrichtung: ersten Admin anlegen; außerdem ein bestehendes Konto zum Admin machen. Weitere Admins entstehen im Adminbereich unter „Nutzer“ |
+| `lapp:password-link {email}` | Link zum Zurücksetzen des Passworts ausgeben (24 Stunden gültig), etwa wenn der einzige Admin sein Passwort vergessen hat |
 | `lapp:content:validate --file=…` | Content-Datei prüfen wie der Upload |
 | `lapp:content:export` | Lernpfade als JSON oder ZIP exportieren (`--all`, `--dir=`) |
 | `lapp:content:validate` ohne `--file` | lokale Pipeline: alle Dateien samt Belegen prüfen |

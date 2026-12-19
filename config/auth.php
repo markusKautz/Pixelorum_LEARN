@@ -96,7 +96,9 @@ return [
         'users' => [
             'provider' => 'users',
             'table' => env('AUTH_PASSWORD_RESET_TOKEN_TABLE', 'password_reset_tokens'),
-            'expire' => 60,
+            // 24 Stunden statt 60 Minuten: Admins geben Reset-Links auch
+            // weiter, gelesen wird manchmal erst am nächsten Tag (#57).
+            'expire' => 1440,
             'throttle' => 60,
         ],
     ],
