@@ -48,6 +48,34 @@ test('emails are stored lowercase and case-only changes keep the verification', 
     expect($user->email_verified_at)->not->toBeNull();
 });
 
+test('a reset link of the previous address does not carry over to its next account', function () {
+    $user = User::factory()->create(['email' => 'alt@example.com']);
+    $token = Password::createToken($user);
+
+    Livewire::actingAs($user)
+        ->test('pages::settings.profile')
+        ->set('email', 'neu@example.com')
+        ->call('updateProfileInformation')
+        ->assertHasNoErrors();
+
+    $successor = User::factory()->create(['email' => 'alt@example.com']);
+
+    expect(Password::tokenExists($successor, $token))->toBeFalse();
+});
+
+test('an open reset link survives a profile update that keeps the address', function () {
+    $user = User::factory()->create(['email' => 'lehrling@example.com']);
+    $token = Password::createToken($user);
+
+    Livewire::actingAs($user)
+        ->test('pages::settings.profile')
+        ->set('email', 'Lehrling@Example.COM')
+        ->call('updateProfileInformation')
+        ->assertHasNoErrors();
+
+    expect(Password::tokenExists($user->fresh(), $token))->toBeTrue();
+});
+
 test('email verification status is unchanged when email address is unchanged', function () {
     $user = User::factory()->create();
 
