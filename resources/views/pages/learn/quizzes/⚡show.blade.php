@@ -3,6 +3,7 @@
 use App\Actions\Learning\FinalizeAttempt;
 use App\Actions\Learning\RecordAnswer;
 use App\Enums\ReportContext;
+use App\Exceptions\QuestionNotInAttemptException;
 use App\Models\Question;
 use App\Models\QuestionResponse;
 use App\Models\Quiz;
@@ -12,12 +13,14 @@ use Illuminate\Support\Collection as BaseCollection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 new class extends Component {
     public Quiz $quiz;
 
     /** Nullbasierter Index der aktuellen Frage. */
+    #[Locked]
     public int $index = 0;
 
     /**
@@ -29,6 +32,7 @@ new class extends Component {
     public array $selection = [];
 
     /** Solange false, steht die Einstiegsansicht. */
+    #[Locked]
     public bool $started = false;
 
     /**
@@ -43,11 +47,16 @@ new class extends Component {
      * Unbedenklich im Snapshot: reine Frage-IDs, die ohnehin im Markup stehen —
      * die is_correct-Flags bleiben wie gehabt draußen (Entscheidung 5).
      *
+     * Wie die übrigen Ablaufdaten gesperrt: Den Durchgang führt der Server,
+     * vom Browser kommt nur die Auswahl (#63).
+     *
      * @var array<int, int>
      */
+    #[Locked]
     public array $questionOrder = [];
 
     /** Der finalisierte Versuch der Ergebnisansicht, sonst null. */
+    #[Locked]
     public ?int $resultAttemptId = null;
 
     /**
@@ -76,12 +85,16 @@ new class extends Component {
     {
         Gate::authorize('view', $this->quiz);
 
-        // Die Reihenfolge steht ab hier fest — auch bevor der Versuch existiert.
-        if ($this->questionOrder === []) {
-            $this->questionOrder = $this->resolveQuestionOrder();
-
-            unset($this->questions, $this->currentQuestion);
+        if ($this->started) {
+            return;
         }
+
+        // Die Reihenfolge steht ab hier fest — auch bevor der Versuch existiert.
+        // Ein offener Versuch geht vor: Er kann seit dem Laden der Seite in
+        // einem anderen Tab entstanden oder abgeschlossen worden sein.
+        $this->questionOrder = $this->openAttempt?->question_order ?? $this->resolveQuestionOrder();
+
+        unset($this->questions, $this->currentQuestion);
 
         if ($this->questions->isEmpty()) {
             return;
@@ -100,6 +113,10 @@ new class extends Component {
     {
         Gate::authorize('view', $this->quiz);
 
+        if ($this->adoptOpenAttemptOrder()) {
+            return;
+        }
+
         $question = $this->currentQuestion;
 
         if ($question === null || $this->responses->has($question->id)) {
@@ -116,24 +133,70 @@ new class extends Component {
 
         $this->resetErrorBag('selection');
 
-        $recordAnswer->handle(
-            Auth::user(),
-            $this->quiz,
-            $question,
-            $selection,
-            $this->openAttempt,
-            $this->questionOrder,
-        );
+        try {
+            $recordAnswer->handle(
+                Auth::user(),
+                $this->quiz,
+                $question,
+                $selection,
+                $this->openAttempt,
+                $this->questionOrder,
+            );
+        } catch (QuestionNotInAttemptException) {
+            // Ein anderer Tab war mit einer anderen Fragenmenge schneller.
+            unset($this->openAttempt, $this->responses, $this->questions, $this->currentQuestion);
+
+            $this->adoptOpenAttemptOrder();
+
+            return;
+        }
 
         unset($this->openAttempt, $this->responses);
     }
 
     /**
+     * Auf die Reihenfolge des offenen Versuchs wechseln, falls diese Ansicht
+     * eine andere zeigt: Ein zweiter Tab mischt beim Start für sich, es gilt
+     * aber die Liste, die mit der ersten Antwort gespeichert wurde (#63).
+     *
+     * @return bool ob gewechselt wurde; die laufende Aktion bezog sich dann
+     *              auf eine Frage, die so nicht mehr angezeigt wird
+     */
+    protected function adoptOpenAttemptOrder(): bool
+    {
+        $order = $this->openAttempt?->question_order;
+
+        if ($order === null || $order === $this->questionOrder) {
+            return false;
+        }
+
+        $this->questionOrder = $order;
+
+        unset($this->questions, $this->currentQuestion);
+
+        $this->index = $this->firstUnansweredIndex();
+        $this->syncSelection();
+
+        return true;
+    }
+
+    /**
      * Zur nächsten Frage — hinter der letzten wird der Versuch gewertet.
+     *
+     * Beides erst, wenn die aktuelle Frage beantwortet ist (#63). Die aktuelle
+     * Frage kann fehlen, wenn sie inzwischen gelöscht wurde.
      */
     public function next(FinalizeAttempt $finalizeAttempt): void
     {
         Gate::authorize('view', $this->quiz);
+
+        if ($this->adoptOpenAttemptOrder()) {
+            return;
+        }
+
+        if ($this->currentQuestion !== null && ! $this->responses->has($this->currentQuestion->id)) {
+            return;
+        }
 
         if ($this->index + 1 < $this->questions->count()) {
             $this->index++;
@@ -145,6 +208,14 @@ new class extends Component {
         $attempt = $this->openAttempt;
 
         if ($attempt === null) {
+            return;
+        }
+
+        // Kam unterwegs eine Frage dazu, ist sie noch offen: erst dorthin.
+        if ($this->questions->contains(fn (Question $question): bool => ! $this->responses->has($question->id))) {
+            $this->index = $this->firstUnansweredIndex();
+            $this->syncSelection();
+
             return;
         }
 
@@ -284,6 +355,8 @@ new class extends Component {
 
         return QuizAttempt::query()
             ->where('user_id', Auth::id())
+            ->where('quiz_id', $this->quiz->id)
+            ->whereNotNull('completed_at')
             ->whereKey($this->resultAttemptId)
             ->first();
     }
@@ -322,6 +395,9 @@ new class extends Component {
      */
     protected function syncSelection(): void
     {
+        // Der Index kann sich in dieser Aktion geändert haben.
+        unset($this->currentQuestion);
+
         $response = $this->currentQuestion === null
             ? null
             : $this->responses->get($this->currentQuestion->id);
