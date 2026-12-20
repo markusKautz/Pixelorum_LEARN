@@ -8,6 +8,7 @@ use App\Models\TeamInvitation;
 use App\Rules\UniqueTeamInvitation;
 use Flux\Flux;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
@@ -47,26 +48,28 @@ new class extends Component {
 
         $this->inviteName = trim($this->inviteName);
 
-        $validated = $this->validate(
-            [
-                'inviteEmail' => ['required', 'string', 'email', 'max:255', new UniqueTeamInvitation($this->team)],
-                'inviteName' => $this->optionalNameRules(),
-                'inviteRole' => ['required', 'string', Rule::enum(TeamRole::class)],
-            ],
-            attributes: ['inviteName' => __('Name')],
-        );
+        // Prüfen und Anlegen unter der Sperre der Gruppe, wie im Listenimport:
+        // Sonst lüden zwei Admins dieselbe Adresse gleichzeitig ein (#73).
+        $invitation = DB::transaction(function (): TeamInvitation {
+            Team::query()->whereKey($this->team->id)->lockForUpdate()->firstOrFail();
 
-        $role = $this->roleSelectable
-            ? TeamRole::from($validated['inviteRole'])
-            : TeamRole::Member;
+            $validated = $this->validate(
+                [
+                    'inviteEmail' => ['required', 'string', 'email', 'max:255', new UniqueTeamInvitation($this->team)],
+                    'inviteName' => $this->optionalNameRules(),
+                    'inviteRole' => ['required', 'string', Rule::enum(TeamRole::class)],
+                ],
+                attributes: ['inviteName' => __('Name')],
+            );
 
-        $invitation = $this->team->invitations()->create([
-            'email' => $validated['inviteEmail'],
-            'name' => filled($validated['inviteName']) ? $validated['inviteName'] : null,
-            'role' => $role,
-            'invited_by' => Auth::id(),
-            'expires_at' => now()->addDays(TeamInvitation::EXPIRY_DAYS),
-        ]);
+            return $this->team->invitations()->create([
+                'email' => $validated['inviteEmail'],
+                'name' => filled($validated['inviteName']) ? $validated['inviteName'] : null,
+                'role' => $this->roleSelectable ? TeamRole::from($validated['inviteRole']) : TeamRole::Member,
+                'invited_by' => Auth::id(),
+                'expires_at' => now()->addDays(TeamInvitation::EXPIRY_DAYS),
+            ]);
+        });
 
         /*
          * Erst die Einladung, dann der Mailversuch. Die erste Instanz läuft

@@ -29,7 +29,8 @@ Unter „Gruppen“ legst du mit „Neue Gruppe“ eine Gruppe an. Auf ihrer Sei
   Vorname. „Liste prüfen“ zeigt zuerst Namen und Status jeder Zeile: welche
   eingeladen werden und welche nicht (ungültige Adresse oder ungültiger Name,
   doppelt, schon Mitglied, schon eingeladen). Erst „Jetzt einladen“ legt die
-  Einladungen an.
+  Einladungen an. Ist jemand inzwischen beigetreten oder eingeladen worden,
+  überspringt LEARN die Zeile und nennt sie mit dem Grund.
 
 Jede Einladung verschickt eine Mail mit einem Aktivierungslink. Mit dem Link legt
 die Person ihr Konto an. Hast du einen Namen angegeben, wählt sie nur noch ihr

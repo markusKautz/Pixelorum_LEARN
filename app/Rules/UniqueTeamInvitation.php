@@ -2,8 +2,9 @@
 
 namespace App\Rules;
 
+use App\Actions\Teams\CheckInvitationAddresses;
+use App\Enums\InvitationImportStatus;
 use App\Models\Team;
-use App\Models\TeamInvitation;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Translation\PotentiallyTranslatedString;
@@ -26,23 +27,12 @@ class UniqueTeamInvitation implements ValidationRule
         // auf User und TeamInvitation), nur die Eingabe muss normalisiert werden.
         $email = strtolower($value);
 
-        $isMember = $this->team->members()
-            ->where('email', $email)
-            ->exists();
+        $status = app(CheckInvitationAddresses::class)->handle($this->team, [$email])[$email] ?? null;
 
-        if ($isMember) {
-            $fail(__('This user is already a member of the team.'));
-
-            return;
-        }
-
-        $hasPendingInvitation = TeamInvitation::where('team_id', $this->team->id)
-            ->where('email', $email)
-            ->pending()
-            ->exists();
-
-        if ($hasPendingInvitation) {
-            $fail(__('An invitation has already been sent to this email address.'));
-        }
+        match ($status) {
+            null => null,
+            InvitationImportStatus::AlreadyMember => $fail(__('This user is already a member of the team.')),
+            default => $fail(__('An invitation has already been sent to this email address.')),
+        };
     }
 }

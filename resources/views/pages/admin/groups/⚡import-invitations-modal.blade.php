@@ -78,17 +78,31 @@ new class extends Component {
         $this->reset('file', 'preview');
         $this->modal('import-invitations')->close();
 
-        Flux::toast(
-            variant: 'success',
-            text: $result['skipped'] === []
-                ? __(':count apprentices invited.', ['count' => $result['invited']])
-                : __(':count apprentices invited, :skipped lines skipped.', [
-                    'count' => $result['invited'],
-                    'skipped' => count($result['skipped']),
-                ]),
-        );
+        $text = $result['skipped'] === []
+            ? __(':count apprentices invited.', ['count' => $result['invited']])
+            : __(':count apprentices invited, :skipped lines skipped.', [
+                'count' => $result['invited'],
+                'skipped' => count($result['skipped']),
+            ]);
+
+        $result['changed'] === []
+            ? Flux::toast(variant: 'success', text: $text)
+            : Flux::toast(variant: 'warning', heading: $text, text: $this->changedText(collect($result['changed'])), duration: 15000);
 
         $this->redirectRoute('admin.groups.show', ['team' => $this->team->slug], navigate: true);
+    }
+
+    /**
+     * Zeilen, die in der Vorschau noch gültig waren, mit ihrem jetzigen Grund (#73).
+     *
+     * @param  Collection<int, array{email: string, reason: string}>  $changed
+     */
+    protected function changedText(Collection $changed): string
+    {
+        return __('Changed since the check, not invited:').' '.$changed->take(5)
+            ->map(fn (array $row): string => "{$row['email']} ({$row['reason']})")
+            ->when($changed->count() > 5, fn (Collection $lines): Collection => $lines->push(__('and :count more', ['count' => $changed->count() - 5])))
+            ->implode(', ');
     }
 
     /**
