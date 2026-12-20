@@ -903,5 +903,7 @@
     "Search questions …": "Fragen suchen …",
     "No questions in this quiz yet. Add some with the search above.": "Dieses Quiz hat noch keine Fragen. Füge sie über die Suche oben hinzu.",
     "A final quiz is seen by every group its learning path is assigned to.": "Ein Abschluss-Quiz sehen alle Gruppen, denen sein Lernpfad zugewiesen ist.",
-    "Deleting cannot be undone. Attempts by apprentices are deleted as well.": "Löschen lässt sich nicht rückgängig machen. Versuche von Teilnehmer_innen werden mitgelöscht."
+    "Deleting cannot be undone. Attempts by apprentices are deleted as well.": "Löschen lässt sich nicht rückgängig machen. Versuche von Teilnehmer_innen werden mitgelöscht.",
+    "{1} Show :count problem|[2,*] Show :count problems": "{1} :count Problem anzeigen|[2,*] :count Probleme anzeigen",
+    "The path moves to the trash of the list, where you can restore it.": "Der Pfad wandert in den Papierkorb der Liste, dort kannst du ihn wiederherstellen."
 }

@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 new class extends Component {
@@ -60,9 +61,17 @@ new class extends Component {
     /** Welche Meldungen der Export mitnimmt (#25), siehe FeedbackScope. */
     public string $exportFeedback = 'open';
 
-    public function mount(LearningPath $learningPath): void
+    /**
+     * Der offene Reiter für Admins; die Route lässt nur lessons, groups und
+     * settings zu. Trainer_innen sehen keine Reiter, nur ihre Gruppen.
+     */
+    #[Locked]
+    public string $tab = 'lessons';
+
+    public function mount(LearningPath $learningPath, string $tab = 'lessons'): void
     {
         $this->learningPath = $learningPath;
+        $this->tab = $tab;
         $this->title = $learningPath->title;
         $this->summary = $learningPath->summary ?? '';
         $this->objectives = $learningPath->objectives;
@@ -463,7 +472,7 @@ new class extends Component {
         </flux:button>
     </div>
 
-    <div class="flex items-start justify-between gap-4">
+    <div class="flex flex-wrap items-start justify-between gap-4">
         <div>
             <flux:heading size="xl">{{ $learningPath->title }}</flux:heading>
             <div class="mt-2 flex items-center gap-2">
@@ -480,7 +489,7 @@ new class extends Component {
         </div>
 
         @can('update', $learningPath)
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
             <flux:button
                 variant="outline"
                 icon="shield-check"
@@ -501,11 +510,6 @@ new class extends Component {
                 </flux:modal.trigger>
             @endif
 
-            {{-- Außerhalb des Formulars, deshalb über das form-Attribut verbunden. --}}
-            <flux:tooltip :content="__('Save')">
-                <flux:button variant="ghost" icon="save" type="submit" form="path-form" data-test="path-save-button" />
-            </flux:tooltip>
-
             <flux:tooltip :content="__('Export')">
                 <flux:button variant="ghost" icon="arrow-down-tray" wire:click="export" data-test="export-path-button" />
             </flux:tooltip>
@@ -515,105 +519,48 @@ new class extends Component {
                     <flux:button variant="ghost" icon="arrow-up-tray" data-test="update-path-button" />
                 </flux:tooltip>
             </flux:modal.trigger>
-
-            <flux:modal.trigger name="delete-path">
-                <flux:tooltip :content="__('Delete learning path')">
-                    <flux:button variant="ghost" icon="trash" data-test="delete-path-button" />
-                </flux:tooltip>
-            </flux:modal.trigger>
         </div>
         @endcan
     </div>
 
     @can('update', $learningPath)
-    @if ($this->importProblems !== [])
-        <flux:callout variant="warning" icon="exclamation-triangle" data-test="import-problems">
-            <flux:callout.heading>{{ __('This learning path cannot be uploaded again as it is') }}</flux:callout.heading>
-            <flux:callout.text>
-                <ul class="list-disc space-y-1 ps-5">
-                    @foreach ($this->importProblems as $problem)
-                        <li wire:key="import-problem-{{ $loop->index }}" class="break-words">{{ $problem }}</li>
-                    @endforeach
-                </ul>
-            </flux:callout.text>
-        </flux:callout>
-    @endif
+        @if ($this->importProblems !== [])
+            {{-- Kurz gehalten: die Einzelheiten klappen auf, damit eine lange
+                 Liste nicht die ganze Seite nach unten schiebt. --}}
+            <flux:callout variant="warning" icon="exclamation-triangle" data-test="import-problems">
+                <flux:callout.heading>{{ __('This learning path cannot be uploaded again as it is') }}</flux:callout.heading>
+                <flux:callout.text>
+                    <details>
+                        <summary class="cursor-pointer" data-test="import-problems-toggle">
+                            {{ trans_choice('{1} Show :count problem|[2,*] Show :count problems', count($this->importProblems), ['count' => count($this->importProblems)]) }}
+                        </summary>
+                        <ul class="mt-2 list-disc space-y-1 ps-5">
+                            @foreach ($this->importProblems as $problem)
+                                <li wire:key="import-problem-{{ $loop->index }}" class="break-words">{{ $problem }}</li>
+                            @endforeach
+                        </ul>
+                    </details>
+                </flux:callout.text>
+            </flux:callout>
+        @endif
 
-    <form id="path-form" wire:submit="save" class="space-y-6">
-        <flux:input wire:model="title" :label="__('Title')" required data-test="path-title-input" />
+        @if ($learningPath->status === PathStatus::Published && $this->assignedTeamIds === [])
+            {{-- E17: sichtbar geschaltet, aber ohne Gruppe sieht ihn niemand. --}}
+            <flux:callout color="amber" icon="exclamation-triangle" data-test="path-no-group-hint">
+                <flux:callout.text>
+                    {{ __('This path is visible but not assigned to any group, so nobody sees it.') }}
+                </flux:callout.text>
+            </flux:callout>
+        @endif
 
-        {{-- Nur lesbar (#44): Der Slug steht in jedem geteilten Link und in der
-             Content-JSON. Er entsteht beim Anlegen oder Import und bleibt danach fest. --}}
-        <flux:input
-            :value="$learningPath->slug"
-            :label="__('Slug')"
-            :description="__('Part of the link and of the content file. It is set when the path is created and cannot be changed.')"
-            readonly
-            data-test="path-slug"
-        />
-
-        <flux:textarea wire:model="summary" :label="__('Summary')" rows="3" data-test="path-summary-input" />
-
-        <flux:field>
-            <flux:label>{{ __('Objectives') }}</flux:label>
-
-            <div class="space-y-2" wire:sort="sortObjectives">
-                @foreach ($objectives as $index => $objective)
-                    <div
-                        class="flex items-center gap-3 rounded-lg border border-zinc-200 bg-white p-3 dark:border-zinc-700 dark:bg-zinc-900"
-                        wire:key="objective-{{ $index }}"
-                        wire:sort:item="{{ $index }}"
-                        data-test="objective-row"
-                    >
-                        <div wire:sort:handle class="cursor-grab">
-                            <flux:icon name="bars-3" variant="mini" class="text-zinc-400" />
-                        </div>
-                        <div class="flex-1">
-                            {{-- class:input trifft das Input-Element selbst (class ginge an den Wrapper);
-                                 randlos + transparent, damit es in die Karte übergeht statt einen zweiten
-                                 Rahmen zu ziehen. ! nötig, weil Tailwind v4 nach CSS-Reihenfolge sortiert. --}}
-                            <flux:input
-                                wire:model="objectives.{{ $index }}"
-                                class:input="border-transparent! bg-transparent! shadow-none! dark:bg-transparent!"
-                                data-test="objective-input"
-                            />
-                        </div>
-                        <flux:button variant="ghost" size="sm" icon="x-mark" wire:click="removeObjective({{ $index }})" data-test="objective-remove" />
-                    </div>
-                @endforeach
-            </div>
-
-            <flux:error name="objectives.*" />
-
-            <flux:button variant="subtle" size="sm" icon="plus" wire:click="addObjective" data-test="objective-add">
-                {{ __('Add objective') }}
-            </flux:button>
-        </flux:field>
-
-        <div class="grid gap-6 sm:grid-cols-3">
-            <flux:select wire:model="difficulty" :label="__('Difficulty')" data-test="path-difficulty-select">
-                <flux:select.option value="">{{ __('Not specified') }}</flux:select.option>
-                @foreach ($this->difficultyOptions as $option)
-                    <flux:select.option value="{{ $option }}">{{ ucfirst($option) }}</flux:select.option>
-                @endforeach
-            </flux:select>
-
-            <flux:input wire:model="estimated_minutes" type="number" min="1" :label="__('Estimated minutes')" data-test="path-minutes-input" />
-
-            <flux:input wire:model="pass_threshold" type="number" min="1" max="100" :label="__('Pass threshold (%)')" required data-test="path-threshold-input" />
+        {{-- Dieselben Reiter wie bei Quizzen und Gruppen, jeder mit eigener Adresse. --}}
+        <div class="overflow-x-auto border-b border-zinc-200 dark:border-zinc-700">
+            <flux:navbar aria-label="{{ __('Learning path') }}" data-test="path-tabs">
+                <flux:navbar.item icon="book-open" :href="route('admin.learning-paths.edit', ['learningPath' => $learningPath])" :current="$tab === 'lessons'" :badge="$this->lessons->count()" wire:navigate>{{ __('Lessons') }}</flux:navbar.item>
+                <flux:navbar.item icon="user-group" :href="route('admin.learning-paths.edit', ['learningPath' => $learningPath, 'tab' => 'groups'])" :current="$tab === 'groups'" :badge="count($this->assignedTeamIds)" wire:navigate>{{ __('Groups') }}</flux:navbar.item>
+                <flux:navbar.item icon="cog-6-tooth" :href="route('admin.learning-paths.edit', ['learningPath' => $learningPath, 'tab' => 'settings'])" :current="$tab === 'settings'" wire:navigate>{{ __('Settings') }}</flux:navbar.item>
+            </flux:navbar>
         </div>
-    </form>
-
-    <flux:separator />
-
-    <flux:switch
-        wire:model.live="feedbackEnabled"
-        :label="__('Learners can report problems')"
-        :description="__('An icon next to every block and question lets learners report errors. Reports are anonymous.')"
-        data-test="path-feedback-switch"
-    />
-
-    <flux:separator />
     @else
         @if (filled($learningPath->summary))
             <flux:text data-test="path-summary">{{ $learningPath->summary }}</flux:text>
@@ -632,188 +579,310 @@ new class extends Component {
     @endcan
 
     {{-- Gruppen (#9): sichtbar ist der Pfad nur für zugewiesene Gruppen (E12).
-         Die Liste liegt im Akkordeon, weil sie mit jeder Gruppe wächst (E14). --}}
-    <div class="space-y-3" data-test="path-groups-section">
-        <div class="flex flex-wrap items-start justify-between gap-3">
-            <div>
-                <flux:heading size="lg">{{ __('Groups') }}</flux:heading>
-                <flux:subheading>
-                    {{ auth()->user()->can('admin') ? __('Only the groups assigned here see this path once it is visible. Progress of a removed group is kept and returns when you assign it again.') : __('Your groups. Progress of a removed group is kept and returns when you assign it again.') }}
-                </flux:subheading>
+         Trainer_innen sehen nur diesen Teil, mit ihren Gruppen. --}}
+    @if ($tab === 'groups' || ! auth()->user()->can('update', $learningPath))
+        <div class="space-y-3" data-test="path-groups-section">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                    <flux:heading size="lg">{{ __('Groups') }}</flux:heading>
+                    <flux:subheading>
+                        {{ auth()->user()->can('admin') ? __('Only the groups assigned here see this path once it is visible. Progress of a removed group is kept and returns when you assign it again.') : __('Your groups. Progress of a removed group is kept and returns when you assign it again.') }}
+                    </flux:subheading>
+                </div>
+
+                <flux:button size="sm" icon="user-group" wire:click="assignAllGroups" data-test="path-assign-all-groups">
+                    {{ auth()->user()->can('admin') ? __('Assign to all groups') : __('Assign to all my groups') }}
+                </flux:button>
             </div>
 
-            <flux:button size="sm" icon="user-group" wire:click="assignAllGroups" data-test="path-assign-all-groups">
-                {{ auth()->user()->can('admin') ? __('Assign to all groups') : __('Assign to all my groups') }}
-            </flux:button>
-        </div>
-
-        @if ($learningPath->status === PathStatus::Published && $this->assignedTeamIds === [] && auth()->user()->can('admin'))
-            {{-- E17: sichtbar geschaltet, aber ohne Gruppe sieht ihn niemand. --}}
-            <flux:callout color="amber" icon="exclamation-triangle" data-test="path-no-group-hint">
-                <flux:callout.text>
-                    {{ __('This path is visible but not assigned to any group, so nobody sees it.') }}
-                </flux:callout.text>
-            </flux:callout>
-        @endif
-
-        <x-ui.accordion class="rounded-lg border border-zinc-200 px-4 dark:border-zinc-700">
-            {{-- Für Trainer_innen ist die Zuweisung der Zweck der Seite. --}}
-            <x-ui.accordion.item :expanded="! auth()->user()->can('admin')">
-                <x-ui.accordion.heading data-test="path-groups-toggle">
+            <div class="space-y-2">
+                <flux:text class="text-sm" data-test="path-groups-count">
                     {{ __(':assigned of :total groups assigned', ['assigned' => count($this->assignedTeamIds), 'total' => $this->assignableTeams->count()]) }}
-                </x-ui.accordion.heading>
+                </flux:text>
 
-                <x-ui.accordion.content class="space-y-2">
-                    @forelse ($this->assignableTeams as $team)
-                        @php($isAssigned = in_array($team->id, $this->assignedTeamIds, true))
+                @forelse ($this->assignableTeams as $team)
+                    @php($isAssigned = in_array($team->id, $this->assignedTeamIds, true))
 
-                        <div
-                            wire:key="path-team-{{ $team->id }}"
-                            class="flex items-center gap-3 rounded-lg border border-zinc-200 p-3 dark:border-zinc-700"
-                            data-test="path-group-row"
+                    <div
+                        wire:key="path-team-{{ $team->id }}"
+                        class="flex items-center gap-3 rounded-lg border border-zinc-200 p-3 dark:border-zinc-700"
+                        data-test="path-group-row"
+                    >
+                        <div class="min-w-0 flex-1">
+                            <p class="truncate font-medium text-zinc-800 dark:text-white">{{ $team->name }}</p>
+                            <div class="mt-1 flex flex-wrap items-center gap-1">
+                                <flux:badge size="sm" color="zinc">
+                                    {{ trans_choice('{1} :count apprentice|[2,*] :count apprentices', $team->apprentices_count, ['count' => $team->apprentices_count]) }}
+                                </flux:badge>
+                                @if ($team->isArchived())
+                                    <flux:badge size="sm" color="zinc">{{ __('archived') }}</flux:badge>
+                                @endif
+                                @if ($isAssigned)
+                                    <flux:badge size="sm" color="green" icon="check">{{ __('Assigned') }}</flux:badge>
+                                @endif
+                            </div>
+                        </div>
+
+                        <flux:button
+                            :variant="$isAssigned ? 'ghost' : 'filled'"
+                            size="sm"
+                            :icon="$isAssigned ? 'x-mark' : 'plus'"
+                            wire:click="toggleGroup({{ $team->id }})"
+                            data-test="path-group-toggle"
                         >
-                            <div class="min-w-0 flex-1">
-                                <p class="truncate font-medium text-zinc-800 dark:text-white">{{ $team->name }}</p>
-                                <div class="mt-1 flex flex-wrap items-center gap-1">
-                                    <flux:badge size="sm" color="zinc">
-                                        {{ trans_choice('{1} :count apprentice|[2,*] :count apprentices', $team->apprentices_count, ['count' => $team->apprentices_count]) }}
-                                    </flux:badge>
-                                    @if ($team->isArchived())
-                                        <flux:badge size="sm" color="zinc">{{ __('archived') }}</flux:badge>
-                                    @endif
-                                    @if ($isAssigned)
-                                        <flux:badge size="sm" color="green" icon="check">{{ __('Assigned') }}</flux:badge>
-                                    @endif
+                            {{ $isAssigned ? __('Remove') : __('Assign') }}
+                        </flux:button>
+                    </div>
+                @empty
+                    <flux:text class="py-4 text-center text-zinc-500 dark:text-zinc-400">
+                        {{ __('No groups yet.') }}
+                    </flux:text>
+                @endforelse
+            </div>
+        </div>
+    @endif
+
+    @can('update', $learningPath)
+        @if ($tab === 'settings')
+            <form id="path-form" wire:submit="save" class="space-y-6" data-test="path-form">
+                <flux:input wire:model="title" :label="__('Title')" required data-test="path-title-input" />
+
+                {{-- Nur lesbar (#44): Der Slug steht in jedem geteilten Link und in der
+                     Content-JSON. Er entsteht beim Anlegen oder Import und bleibt danach fest. --}}
+                <flux:input
+                    :value="$learningPath->slug"
+                    :label="__('Slug')"
+                    :description="__('Part of the link and of the content file. It is set when the path is created and cannot be changed.')"
+                    readonly
+                    data-test="path-slug"
+                />
+
+                <flux:textarea wire:model="summary" :label="__('Summary')" rows="3" data-test="path-summary-input" />
+
+                <flux:field>
+                    <flux:label>{{ __('Objectives') }}</flux:label>
+
+                    <div class="space-y-2" wire:sort="sortObjectives">
+                        @foreach ($objectives as $index => $objective)
+                            <div
+                                class="flex items-center gap-3 rounded-lg border border-zinc-200 bg-white p-3 dark:border-zinc-700 dark:bg-zinc-900"
+                                wire:key="objective-{{ $index }}"
+                                wire:sort:item="{{ $index }}"
+                                data-test="objective-row"
+                            >
+                                <div wire:sort:handle class="cursor-grab">
+                                    <flux:icon name="bars-3" variant="mini" class="text-zinc-400" />
                                 </div>
+                                <div class="flex-1">
+                                    {{-- class:input trifft das Input-Element selbst (class ginge an den Wrapper);
+                                         randlos + transparent, damit es in die Karte übergeht statt einen zweiten
+                                         Rahmen zu ziehen. ! nötig, weil Tailwind v4 nach CSS-Reihenfolge sortiert. --}}
+                                    <flux:input
+                                        wire:model="objectives.{{ $index }}"
+                                        class:input="border-transparent! bg-transparent! shadow-none! dark:bg-transparent!"
+                                        data-test="objective-input"
+                                    />
+                                </div>
+                                <flux:button variant="ghost" size="sm" icon="x-mark" wire:click="removeObjective({{ $index }})" data-test="objective-remove" />
+                            </div>
+                        @endforeach
+                    </div>
+
+                    <flux:error name="objectives.*" />
+
+                    <flux:button variant="subtle" size="sm" icon="plus" wire:click="addObjective" data-test="objective-add">
+                        {{ __('Add objective') }}
+                    </flux:button>
+                </flux:field>
+
+                <div class="grid gap-6 sm:grid-cols-3">
+                    <flux:select wire:model="difficulty" :label="__('Difficulty')" data-test="path-difficulty-select">
+                        <flux:select.option value="">{{ __('Not specified') }}</flux:select.option>
+                        @foreach ($this->difficultyOptions as $option)
+                            <flux:select.option value="{{ $option }}">{{ ucfirst($option) }}</flux:select.option>
+                        @endforeach
+                    </flux:select>
+
+                    <flux:input wire:model="estimated_minutes" type="number" min="1" :label="__('Estimated minutes')" data-test="path-minutes-input" />
+
+                    <flux:input wire:model="pass_threshold" type="number" min="1" max="100" :label="__('Pass threshold (%)')" required data-test="path-threshold-input" />
+                </div>
+
+                <flux:button variant="primary" icon="save" type="submit" data-test="path-save-button">{{ __('Save') }}</flux:button>
+            </form>
+
+            <flux:separator />
+
+            <flux:switch
+                wire:model.live="feedbackEnabled"
+                :label="__('Learners can report problems')"
+                :description="__('An icon next to every block and question lets learners report errors. Reports are anonymous.')"
+                data-test="path-feedback-switch"
+            />
+
+            <flux:separator />
+
+            <div class="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                    <flux:heading size="lg">{{ __('Delete learning path') }}</flux:heading>
+                    <flux:subheading>{{ __('The path moves to the trash of the list, where you can restore it.') }}</flux:subheading>
+                </div>
+
+                <flux:modal.trigger name="delete-path">
+                    <flux:button variant="danger" icon="trash" data-test="delete-path-button">{{ __('Delete learning path') }}</flux:button>
+                </flux:modal.trigger>
+            </div>
+        @elseif ($tab === 'lessons')
+            <div class="space-y-4">
+                <div>
+                    <flux:heading size="lg">{{ __('Lessons') }}</flux:heading>
+                    <flux:subheading>{{ __('The lessons of this path in reading order.') }}</flux:subheading>
+                </div>
+
+                <div class="space-y-2" wire:sort="sortLessons">
+                    @forelse ($this->lessons as $lesson)
+                        <div
+                            wire:key="lesson-{{ $lesson->id }}"
+                            wire:sort:item="{{ $lesson->id }}"
+                            class="flex items-center gap-3 rounded-lg border border-zinc-200 bg-white p-3 dark:border-zinc-700 dark:bg-zinc-900"
+                            data-test="lesson-row"
+                        >
+                            <div wire:sort:handle class="cursor-grab">
+                                <flux:icon name="bars-3" variant="mini" class="text-zinc-400" />
                             </div>
 
-                            <flux:button
-                                :variant="$isAssigned ? 'ghost' : 'filled'"
-                                size="sm"
-                                :icon="$isAssigned ? 'x-mark' : 'plus'"
-                                wire:click="toggleGroup({{ $team->id }})"
-                                data-test="path-group-toggle"
-                            >
-                                {{ $isAssigned ? __('Remove') : __('Assign') }}
-                            </flux:button>
+                            @if ($editingLessonId === $lesson->id)
+                                <form wire:submit="renameLesson" class="flex flex-1 items-center gap-2">
+                                    <div class="flex-1">
+                                        <flux:input wire:model="editingLessonTitle" size="sm" autofocus data-test="lesson-rename-input" />
+                                    </div>
+                                    <flux:button variant="primary" size="sm" type="submit" data-test="lesson-rename-save">{{ __('Save') }}</flux:button>
+                                    <flux:button variant="ghost" size="sm" wire:click="cancelRenamingLesson">{{ __('Cancel') }}</flux:button>
+                                </form>
+                            @else
+                                <div class="flex flex-1 items-center gap-2">
+                                    <span class="font-medium">{{ $lesson->title }}</span>
+                                    @if ($lesson->questions_count > 0)
+                                        <flux:badge size="sm" color="zinc">
+                                            {{ trans_choice('{1} :count check question|[2,*] :count check questions', $lesson->questions_count, ['count' => $lesson->questions_count]) }}
+                                        </flux:badge>
+                                    @endif
+                                    @php($lessonReports = $lesson->open_block_reports_count + $lesson->open_question_reports_count)
+                                    @if ($lessonReports > 0)
+                                        <flux:badge size="sm" color="red" icon="flag" data-test="lesson-reports-badge">
+                                            {{ trans_choice('{1} :count report|[2,*] :count reports', $lessonReports, ['count' => $lessonReports]) }}
+                                        </flux:badge>
+                                    @endif
+                                </div>
+
+                                <div class="flex items-center gap-1">
+                                    <flux:tooltip :content="__('Rename lesson')">
+                                        <flux:button
+                                            variant="ghost"
+                                            size="sm"
+                                            icon="pencil"
+                                            wire:click="startRenamingLesson({{ $lesson->id }})"
+                                            data-test="lesson-rename-button"
+                                        />
+                                    </flux:tooltip>
+
+                                    <flux:tooltip :content="__('Edit blocks')">
+                                        <flux:button
+                                            variant="ghost"
+                                            size="sm"
+                                            icon="rectangle-stack"
+                                            :href="route('admin.lessons.edit', ['learningPath' => $learningPath, 'lesson' => $lesson])"
+                                            wire:navigate
+                                            data-test="lesson-blocks-button"
+                                        />
+                                    </flux:tooltip>
+
+                                    <flux:modal.trigger :name="'delete-lesson-'.$lesson->id">
+                                        <flux:tooltip :content="__('Delete lesson')">
+                                            <flux:button
+                                                variant="ghost"
+                                                size="sm"
+                                                icon="trash"
+                                                data-test="lesson-delete-button"
+                                            />
+                                        </flux:tooltip>
+                                    </flux:modal.trigger>
+                                </div>
+                            @endif
                         </div>
                     @empty
                         <flux:text class="py-4 text-center text-zinc-500 dark:text-zinc-400">
-                            {{ __('No groups yet.') }}
+                            {{ __('No lessons yet.') }}
                         </flux:text>
                     @endforelse
-                </x-ui.accordion.content>
-            </x-ui.accordion.item>
-        </x-ui.accordion>
-    </div>
-
-    @can('update', $learningPath)
-    <flux:separator />
-
-    <div class="space-y-4">
-        <div>
-            <flux:heading size="lg">{{ __('Lessons') }}</flux:heading>
-            <flux:subheading>{{ __('The lessons of this path in reading order.') }}</flux:subheading>
-        </div>
-
-        <div class="space-y-2" wire:sort="sortLessons">
-            @forelse ($this->lessons as $lesson)
-                <div
-                    wire:key="lesson-{{ $lesson->id }}"
-                    wire:sort:item="{{ $lesson->id }}"
-                    class="flex items-center gap-3 rounded-lg border border-zinc-200 bg-white p-3 dark:border-zinc-700 dark:bg-zinc-900"
-                    data-test="lesson-row"
-                >
-                    <div wire:sort:handle class="cursor-grab">
-                        <flux:icon name="bars-3" variant="mini" class="text-zinc-400" />
-                    </div>
-
-                    @if ($editingLessonId === $lesson->id)
-                        <form wire:submit="renameLesson" class="flex flex-1 items-center gap-2">
-                            <div class="flex-1">
-                                <flux:input wire:model="editingLessonTitle" size="sm" autofocus data-test="lesson-rename-input" />
-                            </div>
-                            <flux:button variant="primary" size="sm" type="submit" data-test="lesson-rename-save">{{ __('Save') }}</flux:button>
-                            <flux:button variant="ghost" size="sm" wire:click="cancelRenamingLesson">{{ __('Cancel') }}</flux:button>
-                        </form>
-                    @else
-                        <div class="flex flex-1 items-center gap-2">
-                            <span class="font-medium">{{ $lesson->title }}</span>
-                            @if ($lesson->questions_count > 0)
-                                <flux:badge size="sm" color="zinc">
-                                    {{ trans_choice('{1} :count check question|[2,*] :count check questions', $lesson->questions_count, ['count' => $lesson->questions_count]) }}
-                                </flux:badge>
-                            @endif
-                            @php($lessonReports = $lesson->open_block_reports_count + $lesson->open_question_reports_count)
-                            @if ($lessonReports > 0)
-                                <flux:badge size="sm" color="red" icon="flag" data-test="lesson-reports-badge">
-                                    {{ trans_choice('{1} :count report|[2,*] :count reports', $lessonReports, ['count' => $lessonReports]) }}
-                                </flux:badge>
-                            @endif
-                        </div>
-
-                        <div class="flex items-center gap-1">
-                            <flux:tooltip :content="__('Rename lesson')">
-                                <flux:button
-                                    variant="ghost"
-                                    size="sm"
-                                    icon="pencil"
-                                    wire:click="startRenamingLesson({{ $lesson->id }})"
-                                    data-test="lesson-rename-button"
-                                />
-                            </flux:tooltip>
-
-                            <flux:tooltip :content="__('Edit blocks')">
-                                <flux:button
-                                    variant="ghost"
-                                    size="sm"
-                                    icon="rectangle-stack"
-                                    :href="route('admin.lessons.edit', ['learningPath' => $learningPath, 'lesson' => $lesson])"
-                                    wire:navigate
-                                    data-test="lesson-blocks-button"
-                                />
-                            </flux:tooltip>
-
-                            <flux:modal.trigger :name="'delete-lesson-'.$lesson->id">
-                                <flux:tooltip :content="__('Delete lesson')">
-                                    <flux:button
-                                        variant="ghost"
-                                        size="sm"
-                                        icon="trash"
-                                        data-test="lesson-delete-button"
-                                    />
-                                </flux:tooltip>
-                            </flux:modal.trigger>
-                        </div>
-                    @endif
                 </div>
-            @empty
-                <flux:text class="py-4 text-center text-zinc-500 dark:text-zinc-400">
-                    {{ __('No lessons yet.') }}
-                </flux:text>
-            @endforelse
-        </div>
 
-        <form wire:submit="createLesson" class="flex items-start gap-2">
-            <div class="flex-1">
-                <flux:input wire:model="newLessonTitle" :placeholder="__('Title of the new lesson')" data-test="new-lesson-title" />
+                <form wire:submit="createLesson" class="flex items-start gap-2">
+                    <div class="flex-1">
+                        <flux:input wire:model="newLessonTitle" :placeholder="__('Title of the new lesson')" data-test="new-lesson-title" />
+                    </div>
+                    <flux:button variant="primary" type="submit" icon="plus" data-test="create-lesson-button">
+                        {{ __('Add lesson') }}
+                    </flux:button>
+                </form>
             </div>
-            <flux:button variant="primary" type="submit" icon="plus" data-test="create-lesson-button">
-                {{ __('Add lesson') }}
-            </flux:button>
-        </form>
-    </div>
 
-    @foreach ($this->lessons as $lesson)
-        <flux:modal wire:key="delete-lesson-modal-{{ $lesson->id }}" :name="'delete-lesson-'.$lesson->id" focusable class="max-w-lg">
-            <form wire:submit="deleteLesson({{ $lesson->id }})" class="space-y-6">
+            @foreach ($this->lessons as $lesson)
+                <flux:modal wire:key="delete-lesson-modal-{{ $lesson->id }}" :name="'delete-lesson-'.$lesson->id" focusable class="max-w-lg">
+                    <form wire:submit="deleteLesson({{ $lesson->id }})" class="space-y-6">
+                        <div>
+                            <flux:heading size="lg">{{ __('Delete lesson') }}</flux:heading>
+                            <flux:subheading>
+                                {{ __('Are you sure you want to delete the lesson ":title"? Its content blocks are deleted permanently.', ['title' => $lesson->title]) }}
+                                @if ($lesson->questions_count > 0)
+                                    {{ trans_choice('{1} Its :count check question moves to the question pool.|[2,*] Its :count check questions move to the question pool.', $lesson->questions_count, ['count' => $lesson->questions_count]) }}
+                                @endif
+                            </flux:subheading>
+                        </div>
+
+                        <div class="flex justify-end space-x-2 rtl:space-x-reverse">
+                            <flux:modal.close>
+                                <flux:button variant="filled">{{ __('Cancel') }}</flux:button>
+                            </flux:modal.close>
+                            <flux:button variant="danger" type="submit" data-test="delete-lesson-confirm">
+                                {{ __('Delete lesson') }}
+                            </flux:button>
+                        </div>
+                    </form>
+                </flux:modal>
+            @endforeach
+        @endif
+
+        <flux:modal name="publish-path" focusable class="max-w-lg">
+            <form wire:submit="publish" class="space-y-6">
                 <div>
-                    <flux:heading size="lg">{{ __('Delete lesson') }}</flux:heading>
+                    <flux:heading size="lg">{{ __('Publish learning path') }}</flux:heading>
+                    <flux:subheading>{{ __('Do you want to publish ":title"?', ['title' => $learningPath->title]) }}</flux:subheading>
+                </div>
+
+                @if ($learningPath->review_status !== ReviewStatus::Verified)
+                    <flux:callout variant="warning" icon="exclamation-triangle" data-test="publish-unverified-warning">
+                        <flux:callout.text>
+                            {{ __('This path has not been verified against its sources yet. It stays hidden from apprentices until it is verified.') }}
+                        </flux:callout.text>
+                    </flux:callout>
+                @endif
+
+                <div class="flex justify-end space-x-2 rtl:space-x-reverse">
+                    <flux:modal.close>
+                        <flux:button variant="filled">{{ __('Cancel') }}</flux:button>
+                    </flux:modal.close>
+                    <flux:button variant="primary" type="submit" data-test="publish-confirm">{{ __('Publish') }}</flux:button>
+                </div>
+            </form>
+        </flux:modal>
+
+        <flux:modal name="unpublish-path" focusable class="max-w-lg">
+            <form wire:submit="unpublish" class="space-y-6">
+                <div>
+                    <flux:heading size="lg">{{ __('Unpublish learning path') }}</flux:heading>
                     <flux:subheading>
-                        {{ __('Are you sure you want to delete the lesson ":title"? Its content blocks are deleted permanently.', ['title' => $lesson->title]) }}
-                        @if ($lesson->questions_count > 0)
-                            {{ trans_choice('{1} Its :count check question moves to the question pool.|[2,*] Its :count check questions move to the question pool.', $lesson->questions_count, ['count' => $lesson->questions_count]) }}
-                        @endif
+                        {{ __('The path disappears from the apprentice view until it is published again.') }}
                     </flux:subheading>
                 </div>
 
@@ -821,83 +890,38 @@ new class extends Component {
                     <flux:modal.close>
                         <flux:button variant="filled">{{ __('Cancel') }}</flux:button>
                     </flux:modal.close>
-                    <flux:button variant="danger" type="submit" data-test="delete-lesson-confirm">
-                        {{ __('Delete lesson') }}
+                    <flux:button variant="danger" type="submit" data-test="unpublish-confirm">{{ __('Unpublish') }}</flux:button>
+                </div>
+            </form>
+        </flux:modal>
+
+        <livewire:pages::admin.learning-paths.update-path-modal :learning-path="$learningPath" />
+
+        <x-admin.export-path-modal
+            :slug="$learningPath->slug"
+            :warnings="$exportWarnings"
+            :has-reports="$exportHasReports"
+            :feedback="$exportFeedback"
+        />
+
+        <flux:modal name="delete-path" focusable class="max-w-lg">
+            <form wire:submit="deletePath" class="space-y-6">
+                <div>
+                    <flux:heading size="lg">{{ __('Delete learning path') }}</flux:heading>
+                    <flux:subheading>
+                        {{ __('Are you sure you want to delete ":title"? The path disappears from the apprentice view; its lessons and quizzes remain attached to it.', ['title' => $learningPath->title]) }}
+                    </flux:subheading>
+                </div>
+
+                <div class="flex justify-end space-x-2 rtl:space-x-reverse">
+                    <flux:modal.close>
+                        <flux:button variant="filled">{{ __('Cancel') }}</flux:button>
+                    </flux:modal.close>
+                    <flux:button variant="danger" type="submit" data-test="delete-path-confirm">
+                        {{ __('Delete learning path') }}
                     </flux:button>
                 </div>
             </form>
         </flux:modal>
-    @endforeach
-
-    <flux:modal name="publish-path" focusable class="max-w-lg">
-        <form wire:submit="publish" class="space-y-6">
-            <div>
-                <flux:heading size="lg">{{ __('Publish learning path') }}</flux:heading>
-                <flux:subheading>{{ __('Do you want to publish ":title"?', ['title' => $learningPath->title]) }}</flux:subheading>
-            </div>
-
-            @if ($learningPath->review_status !== ReviewStatus::Verified)
-                <flux:callout variant="warning" icon="exclamation-triangle" data-test="publish-unverified-warning">
-                    <flux:callout.text>
-                        {{ __('This path has not been verified against its sources yet. It stays hidden from apprentices until it is verified.') }}
-                    </flux:callout.text>
-                </flux:callout>
-            @endif
-
-            <div class="flex justify-end space-x-2 rtl:space-x-reverse">
-                <flux:modal.close>
-                    <flux:button variant="filled">{{ __('Cancel') }}</flux:button>
-                </flux:modal.close>
-                <flux:button variant="primary" type="submit" data-test="publish-confirm">{{ __('Publish') }}</flux:button>
-            </div>
-        </form>
-    </flux:modal>
-
-    <flux:modal name="unpublish-path" focusable class="max-w-lg">
-        <form wire:submit="unpublish" class="space-y-6">
-            <div>
-                <flux:heading size="lg">{{ __('Unpublish learning path') }}</flux:heading>
-                <flux:subheading>
-                    {{ __('The path disappears from the apprentice view until it is published again.') }}
-                </flux:subheading>
-            </div>
-
-            <div class="flex justify-end space-x-2 rtl:space-x-reverse">
-                <flux:modal.close>
-                    <flux:button variant="filled">{{ __('Cancel') }}</flux:button>
-                </flux:modal.close>
-                <flux:button variant="danger" type="submit" data-test="unpublish-confirm">{{ __('Unpublish') }}</flux:button>
-            </div>
-        </form>
-    </flux:modal>
-
-    <livewire:pages::admin.learning-paths.update-path-modal :learning-path="$learningPath" />
-
-    <x-admin.export-path-modal
-        :slug="$learningPath->slug"
-        :warnings="$exportWarnings"
-        :has-reports="$exportHasReports"
-        :feedback="$exportFeedback"
-    />
-
-    <flux:modal name="delete-path" focusable class="max-w-lg">
-        <form wire:submit="deletePath" class="space-y-6">
-            <div>
-                <flux:heading size="lg">{{ __('Delete learning path') }}</flux:heading>
-                <flux:subheading>
-                    {{ __('Are you sure you want to delete ":title"? The path disappears from the apprentice view; its lessons and quizzes remain attached to it.', ['title' => $learningPath->title]) }}
-                </flux:subheading>
-            </div>
-
-            <div class="flex justify-end space-x-2 rtl:space-x-reverse">
-                <flux:modal.close>
-                    <flux:button variant="filled">{{ __('Cancel') }}</flux:button>
-                </flux:modal.close>
-                <flux:button variant="danger" type="submit" data-test="delete-path-confirm">
-                    {{ __('Delete learning path') }}
-                </flux:button>
-            </div>
-        </form>
-    </flux:modal>
     @endcan
 </section>
