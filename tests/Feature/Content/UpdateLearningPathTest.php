@@ -340,6 +340,64 @@ test('an update refuses to write when the path changed since the preview', funct
     expect($path->fresh()->title)->toBe('Test Content Path');
 });
 
+test('an update refuses to write when only the path changed and the preview would read the same', function (Closure $edit) {
+    $path = pathToUpdate();
+    $content = exportedForUpdate($path);
+    $content['title'] = 'Titel aus der Datei';
+    $content['lessons'][0]['blocks'][0]['content'] = ['body' => 'Text aus der Datei.'];
+    $data = validatedForUpdate($content);
+    $plan = app(UpdateLearningPath::class)->plan($path->fresh(), $data);
+
+    $edit($path->fresh());
+    $before = exportedForUpdate($path);
+
+    // Die Anzeige allein verrät die Bearbeitung nicht.
+    expect(app(UpdateLearningPath::class)->plan($path->fresh(), $data))
+        ->pathChanges->toBe($plan->pathChanges)
+        ->entries->toBe($plan->entries);
+
+    expect(fn () => app(UpdateLearningPath::class)->handle($path->fresh(), $data, User::factory()->admin()->create(), $plan->fingerprint(), true))
+        ->toThrow(LearningPathUpdateChangedException::class);
+    expect(exportedForUpdate($path))->toEqual($before);
+})->with([
+    'title' => [fn (LearningPath $path) => $path->update(['title' => 'Zwischendurch geändert'])],
+    'block' => [fn (LearningPath $path) => $path->lessons()->first()->blocks()->first()->update(['content' => ['body' => 'Zwischendurch geändert.']])],
+]);
+
+test('an update refuses to write when only the file changed since the preview', function () {
+    $path = pathToUpdate();
+    $content = exportedForUpdate($path);
+    $fingerprint = app(UpdateLearningPath::class)->plan($path->fresh(), validatedForUpdate([...$content, 'title' => 'Erste Fassung']))->fingerprint();
+
+    expect(fn () => app(UpdateLearningPath::class)->handle($path->fresh(), validatedForUpdate([...$content, 'title' => 'Zweite Fassung']), User::factory()->admin()->create(), $fingerprint, true))
+        ->toThrow(LearningPathUpdateChangedException::class);
+    expect($path->fresh()->title)->toBe('Test Content Path');
+});
+
+test('an update sees edits made while the caller still holds the old path', function () {
+    $path = pathToUpdate()->fresh();
+    $data = validatedForUpdate([...exportedForUpdate($path), 'title' => 'Titel aus der Datei']);
+    $fingerprint = app(UpdateLearningPath::class)->plan($path, $data)->fingerprint();
+
+    LearningPath::find($path->id)->update(['title' => 'Zwischendurch geändert']);
+
+    expect(fn () => app(UpdateLearningPath::class)->handle($path, $data, User::factory()->admin()->create(), $fingerprint, true))
+        ->toThrow(LearningPathUpdateChangedException::class);
+});
+
+test('saving without a change keeps the preview valid', function () {
+    $path = pathToUpdate();
+    $data = validatedForUpdate([...exportedForUpdate($path), 'title' => 'Titel aus der Datei']);
+    $fingerprint = app(UpdateLearningPath::class)->plan($path->fresh(), $data)->fingerprint();
+
+    $this->travel(5)->minutes();
+    $path->fresh()->touch();
+
+    app(UpdateLearningPath::class)->handle($path->fresh(), $data, User::factory()->admin()->create(), $fingerprint, true);
+
+    expect($path->fresh()->title)->toBe('Titel aus der Datei');
+});
+
 /**
  * @return array<string, mixed>
  */

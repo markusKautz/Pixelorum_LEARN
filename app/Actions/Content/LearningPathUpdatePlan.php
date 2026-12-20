@@ -8,7 +8,9 @@ namespace App\Actions\Content;
  * Reine Anzeige für die Vorschau: Die Einträge sind schon übersetzt und
  * lassen sich als Array in einer Livewire-Eigenschaft halten. Der
  * Fingerabdruck vergleicht die gezeigte Vorschau mit dem Abgleich beim
- * Anwenden; weicht er ab, wurde der Pfad dazwischen bearbeitet.
+ * Anwenden; weicht er ab, hat sich der Pfad oder die Datei dazwischen
+ * geändert. Die Anzeige allein reicht dafür nicht: Sie nennt nur, *welches*
+ * Feld sich ändert, nicht von welchem Wert auf welchen (#64).
  */
 final readonly class LearningPathUpdatePlan
 {
@@ -17,6 +19,7 @@ final readonly class LearningPathUpdatePlan
      * @param  list<array{kind: string, change: string, label: string, location: string, details: list<string>}>  $entries
      * @param  list<array{label: string, status: string, note: string|null}>  $reports  übernommene Statuswechsel
      * @param  list<array{label: string, reason: string}>  $skippedReports  nicht übernommene Meldungen
+     * @param  string  $basis  Hash über Dateiinhalt und Pfadstand, nur für den Fingerabdruck
      */
     public function __construct(
         public array $pathChanges,
@@ -24,6 +27,7 @@ final readonly class LearningPathUpdatePlan
         public array $reports,
         public array $skippedReports,
         public bool $removesData,
+        public string $basis,
     ) {}
 
     /**
@@ -58,6 +62,7 @@ final readonly class LearningPathUpdatePlan
             $this->reports,
             $this->skippedReports,
             $this->removesData,
+            $this->basis,
         ]));
     }
 }
