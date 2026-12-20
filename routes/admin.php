@@ -83,7 +83,8 @@ Route::prefix('admin')
         Route::livewire('groups/{team}/analytics', 'pages::admin.analytics.group')
             ->name('groups.analytics');
 
-        Route::livewire('groups/{team}/learners/{member}', 'pages::admin.analytics.learner')
+        Route::livewire('groups/{team}/learners/{member}/{tab?}', 'pages::admin.analytics.learner')
+            ->whereIn('tab', ['attempts', 'weak-spots'])
             ->name('groups.learner')
             ->scopeBindings();
     });

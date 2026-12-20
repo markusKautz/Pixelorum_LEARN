@@ -274,8 +274,8 @@ deiner Quizliste; ihre Antworten fließen aber in die Auswertung der Schwachstel
   Gruppe sieht), Verteilung der Teilnehmer_innen nach Lesefortschritt, Abschluss-Quizze mit
   Bestehensquote, ausgegebene freie Quizze und inaktive Teilnehmer_innen. Die Bestehensquote zählt alle Mitglieder der
   Gruppe, nicht nur die, die angetreten sind.
-- **Auswertung einzelner Teilnehmer_innen:** Fortschritt je Pfad, Quizversuche und
-  Schwachstellen, also die Fragen, die die Person am häufigsten falsch beantwortet.
+- **Auswertung einzelner Teilnehmer_innen:** in den Reitern „Lernpfade“,
+  „Quiz-Versuche“ und „Schwachstellen“. Schwachstellen sind die Fragen, die die Person am häufigsten falsch beantwortet.
 
 Alle Zahlen werden beim Aufruf aus den Lernergebnissen berechnet, ändern sich also
 sofort mit den Inhalten. LEARN speichert nur Lernergebnisse: abgeschlossene
