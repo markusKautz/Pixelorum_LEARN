@@ -13,6 +13,7 @@ use App\Models\Question;
 use App\Models\Team;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -327,10 +328,11 @@ new class extends Component {
      */
     public function toggleGroup(int $teamId): void
     {
-        Gate::authorize('update', $this->learningPath);
+        Gate::authorize('assign', $this->learningPath);
 
         $team = Team::query()
-            ->where('is_personal', false)
+            ->groups()
+            ->managedBy(Auth::user())
             ->findOrFail($teamId);
 
         $this->learningPath->teams()->toggle($team->id);
@@ -361,17 +363,17 @@ new class extends Component {
     }
 
     /**
-     * Den Pfad allen laufenden Gruppen zuweisen (E14).
+     * Den Pfad allen laufenden Gruppen zuweisen, die man betreut (E14).
      *
      * Archivierte Gruppen bekommen nichts Neues; bestehende Zuweisungen,
      * auch an archivierte, bleiben stehen.
      */
     public function assignAllGroups(): void
     {
-        Gate::authorize('update', $this->learningPath);
+        Gate::authorize('assign', $this->learningPath);
 
         $this->learningPath->teams()->syncWithoutDetaching(
-            Team::query()->groups()->active()->pluck('id')->all(),
+            Team::query()->groups()->managedBy(Auth::user())->active()->pluck('id')->all(),
         );
 
         unset($this->assignedTeamIds);
@@ -387,7 +389,7 @@ new class extends Component {
     #[Computed]
     public function assignedTeamIds(): array
     {
-        return $this->learningPath->teams()->pluck('teams.id')->all();
+        return $this->learningPath->teams()->managedBy(Auth::user())->pluck('teams.id')->all();
     }
 
     /**
@@ -400,6 +402,7 @@ new class extends Component {
     {
         return Team::query()
             ->groups()
+            ->managedBy(Auth::user())
             ->withCount('apprentices')
             ->orderBy('name')
             ->get();
@@ -442,7 +445,7 @@ new class extends Component {
 
     public function render(): mixed
     {
-        return $this->view()->title(__('Edit :name', ['name' => $this->learningPath->title]));
+        return $this->view()->title(Gate::allows('update', $this->learningPath) ? __('Edit :name', ['name' => $this->learningPath->title]) : $this->learningPath->title);
     }
 }; ?>
 
@@ -476,6 +479,7 @@ new class extends Component {
             </div>
         </div>
 
+        @can('update', $learningPath)
         <div class="flex items-center gap-2">
             <flux:button
                 variant="outline"
@@ -518,8 +522,10 @@ new class extends Component {
                 </flux:tooltip>
             </flux:modal.trigger>
         </div>
+        @endcan
     </div>
 
+    @can('update', $learningPath)
     @if ($this->importProblems !== [])
         <flux:callout variant="warning" icon="exclamation-triangle" data-test="import-problems">
             <flux:callout.heading>{{ __('This learning path cannot be uploaded again as it is') }}</flux:callout.heading>
@@ -608,6 +614,22 @@ new class extends Component {
     />
 
     <flux:separator />
+    @else
+        @if (filled($learningPath->summary))
+            <flux:text data-test="path-summary">{{ $learningPath->summary }}</flux:text>
+        @endif
+
+        @if ($learningPath->objectives !== [])
+            <div class="space-y-2">
+                <flux:heading size="lg">{{ __('Objectives') }}</flux:heading>
+                <ul class="list-disc space-y-1 ps-5 text-sm text-zinc-600 dark:text-zinc-300">
+                    @foreach ($learningPath->objectives as $objective)
+                        <li wire:key="objective-text-{{ $loop->index }}">{{ $objective }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
+    @endcan
 
     {{-- Gruppen (#9): sichtbar ist der Pfad nur für zugewiesene Gruppen (E12).
          Die Liste liegt im Akkordeon, weil sie mit jeder Gruppe wächst (E14). --}}
@@ -616,16 +638,16 @@ new class extends Component {
             <div>
                 <flux:heading size="lg">{{ __('Groups') }}</flux:heading>
                 <flux:subheading>
-                    {{ __('Only the groups assigned here see this path once it is visible. Progress of a removed group is kept and returns when you assign it again.') }}
+                    {{ auth()->user()->can('admin') ? __('Only the groups assigned here see this path once it is visible. Progress of a removed group is kept and returns when you assign it again.') : __('Your groups. Progress of a removed group is kept and returns when you assign it again.') }}
                 </flux:subheading>
             </div>
 
             <flux:button size="sm" icon="user-group" wire:click="assignAllGroups" data-test="path-assign-all-groups">
-                {{ __('Assign to all groups') }}
+                {{ auth()->user()->can('admin') ? __('Assign to all groups') : __('Assign to all my groups') }}
             </flux:button>
         </div>
 
-        @if ($learningPath->status === PathStatus::Published && $this->assignedTeamIds === [])
+        @if ($learningPath->status === PathStatus::Published && $this->assignedTeamIds === [] && auth()->user()->can('admin'))
             {{-- E17: sichtbar geschaltet, aber ohne Gruppe sieht ihn niemand. --}}
             <flux:callout color="amber" icon="exclamation-triangle" data-test="path-no-group-hint">
                 <flux:callout.text>
@@ -635,7 +657,8 @@ new class extends Component {
         @endif
 
         <x-ui.accordion class="rounded-lg border border-zinc-200 px-4 dark:border-zinc-700">
-            <x-ui.accordion.item>
+            {{-- Für Trainer_innen ist die Zuweisung der Zweck der Seite. --}}
+            <x-ui.accordion.item :expanded="! auth()->user()->can('admin')">
                 <x-ui.accordion.heading data-test="path-groups-toggle">
                     {{ __(':assigned of :total groups assigned', ['assigned' => count($this->assignedTeamIds), 'total' => $this->assignableTeams->count()]) }}
                 </x-ui.accordion.heading>
@@ -684,6 +707,7 @@ new class extends Component {
         </x-ui.accordion>
     </div>
 
+    @can('update', $learningPath)
     <flux:separator />
 
     <div class="space-y-4">
@@ -875,4 +899,5 @@ new class extends Component {
             </div>
         </form>
     </flux:modal>
+    @endcan
 </section>

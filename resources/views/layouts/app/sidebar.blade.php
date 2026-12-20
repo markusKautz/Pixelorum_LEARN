@@ -55,7 +55,9 @@
                     </flux:sidebar.item>
                 @endcannot
 
-                @can('admin')
+                {{-- Dieselben Wege für Admins und Trainer_innen; Quizze und Fragen
+                     sind reine Redaktion und bleiben Admins (#83). --}}
+                @can('manage-groups')
                     {{-- Die Verwaltung ist in zwei Gruppen getrennt: die
                          Lerninhalte, an denen der Admin täglich baut, und
                          die Nutzerverwaltung, die er selten anfasst. --}}
@@ -63,22 +65,20 @@
                         <flux:sidebar.item icon="academic-cap" :href="route('admin.learning-paths.index')" :current="request()->routeIs('admin.learning-paths.*') || request()->routeIs('admin.lessons.*')" wire:navigate>
                             {{ __('Learning paths') }}
                         </flux:sidebar.item>
-                        <flux:sidebar.item icon="clipboard-document-check" :href="route('admin.quizzes.index')" :current="request()->routeIs('admin.quizzes.*')" wire:navigate>
-                            {{ __('Quizzes') }}
-                        </flux:sidebar.item>
-                        <flux:sidebar.item icon="question-mark-circle" :href="route('admin.questions.index')" :current="request()->routeIs('admin.questions.*')" wire:navigate>
-                            {{ __('Questions') }}
-                        </flux:sidebar.item>
-                    </flux:sidebar.group>
-                @endcan
-
-                @can('manage-groups')
-                    <flux:sidebar.group :heading="__('User management')" class="grid">
                         @can('admin')
-                            <flux:sidebar.item icon="users" :href="route('admin.users.index')" :current="request()->routeIs('admin.users.*')" wire:navigate>
-                                {{ __('Users') }}
+                            <flux:sidebar.item icon="clipboard-document-check" :href="route('admin.quizzes.index')" :current="request()->routeIs('admin.quizzes.*')" wire:navigate>
+                                {{ __('Quizzes') }}
+                            </flux:sidebar.item>
+                            <flux:sidebar.item icon="question-mark-circle" :href="route('admin.questions.index')" :current="request()->routeIs('admin.questions.*')" wire:navigate>
+                                {{ __('Questions') }}
                             </flux:sidebar.item>
                         @endcan
+                    </flux:sidebar.group>
+
+                    <flux:sidebar.group :heading="__('User management')" class="grid">
+                        <flux:sidebar.item icon="users" :href="route('admin.users.index')" :current="request()->routeIs('admin.users.*')" wire:navigate>
+                            {{ __('Users') }}
+                        </flux:sidebar.item>
                         <flux:sidebar.item icon="user-group" :href="route('admin.groups.index')" :current="request()->routeIs('admin.groups.*')" wire:navigate>
                             {{ __('Groups') }}
                         </flux:sidebar.item>

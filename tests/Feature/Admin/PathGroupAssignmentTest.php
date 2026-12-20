@@ -94,7 +94,7 @@ test('the group page lists the paths this group sees', function () {
     $foreign->teams()->attach(Team::factory()->create());
 
     $page = Livewire::actingAs($admin)
-        ->test('pages::admin.groups.show', ['team' => $group])
+        ->test('pages::admin.groups.paths', ['team' => $group])
         ->assertSee('Für diese Gruppe')
         ->instance();
 
@@ -110,7 +110,7 @@ test('the group page searches and pages the assigned paths', function () {
     $group->learningPaths()->attach($paths);
 
     $page = Livewire::actingAs(User::factory()->admin()->create())
-        ->test('pages::admin.groups.show', ['team' => $group])
+        ->test('pages::admin.groups.paths', ['team' => $group])
         ->assertSee('Kurz 9')
         ->assertDontSee('Kurz 10');
 
@@ -133,7 +133,7 @@ test('the picker offers only matching paths the group does not have', function (
     LearningPath::factory()->create(['title' => 'Netzwerk Entwurf']);
 
     $page = Livewire::actingAs(User::factory()->admin()->create())
-        ->test('pages::admin.groups.show', ['team' => $group])
+        ->test('pages::admin.groups.paths', ['team' => $group])
         ->set('assignSearch', 'netzwerk');
 
     expect($page->instance()->assignablePaths->pluck('title')->all())->toBe(['Netzwerk B']);

@@ -12,6 +12,7 @@ use App\Models\Team;
 use App\Models\User;
 use Flux\Flux;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Carbon;
@@ -76,12 +77,21 @@ new class extends Component {
     /**
      * Anders als die Geschwister-Listen autorisiert diese Seite schon beim
      * Laden: ihr Inhalt *ist* personenbezogen (Namen und E-Mail-Adressen aller
-     * Nutzer). Die `can:admin`-Middleware der Route schützt den HTTP-Aufruf, ein
+     * Nutzer). Die Middleware der Route schützt den HTTP-Aufruf, ein
      * direkt adressierter Livewire-Request umgeht sie.
      */
     public function mount(): void
     {
-        Gate::authorize('admin');
+        Gate::authorize('manage-groups');
+    }
+
+    /**
+     * Admins verwalten alle Konten, Trainer_innen sehen nur die
+     * Teilnehmer_innen ihrer Gruppen (#83).
+     */
+    public function seesAllAccounts(): bool
+    {
+        return Gate::allows('admin');
     }
 
     public function updatedGroupFilter(): void
@@ -113,7 +123,12 @@ new class extends Component {
             // Spalte sonst je Zeile nachfragt (N+1).
             ->with(['teams' => fn (BelongsToMany $teams) => $teams
                 ->where('teams.is_personal', false)
+                ->managedBy(Auth::user())
                 ->orderByPivot('created_at', 'desc'), 'trainedTeams'])
+            ->when(! $this->seesAllAccounts(), fn (Builder $query) => $query
+                ->where('is_admin', false)
+                ->where('is_trainer', false)
+                ->whereHas('teams', fn (Builder $teams) => $teams->managedBy(Auth::user())))
             ->inGroup($this->groupFilter)
             ->search($this->search)
             ->orderBy('name')
@@ -144,7 +159,7 @@ new class extends Component {
     #[Computed]
     public function groups(): Collection
     {
-        return Team::query()->groups()->orderBy('name')->get();
+        return Team::query()->groups()->managedBy(Auth::user())->orderBy('name')->get();
     }
 
     /**
@@ -489,13 +504,16 @@ new class extends Component {
     }
 }; ?>
 
+@php($seesAll = $this->seesAllAccounts())
+
 <section class="w-full space-y-6">
     <div class="flex flex-wrap items-start justify-between gap-4">
         <div>
             <flux:heading size="xl">{{ __('Users') }}</flux:heading>
-            <flux:subheading>{{ __('Everyone with an account: apprentices, group trainers and administrators.') }}</flux:subheading>
+            <flux:subheading>{{ $seesAll ? __('Everyone with an account: apprentices, group trainers and administrators.') : __('The participants of your groups.') }}</flux:subheading>
         </div>
 
+        @if ($seesAll)
         <div class="flex flex-wrap gap-2">
             <flux:modal.trigger name="create-trainer">
                 <flux:button icon="plus" data-test="create-trainer-button">{{ __('Create group trainer') }}</flux:button>
@@ -505,12 +523,15 @@ new class extends Component {
                 <flux:button icon="plus" data-test="create-admin-button">{{ __('Create administrator') }}</flux:button>
             </flux:modal.trigger>
         </div>
+        @endif
     </div>
 
     <div class="grid gap-4 sm:grid-cols-2">
         <flux:select wire:model.live="groupFilter" :label="__('Group')" data-test="filter-group-select">
             <flux:select.option value="">{{ __('All groups') }}</flux:select.option>
-            <flux:select.option value="{{ User::NO_GROUP }}">{{ __('Without a group') }}</flux:select.option>
+            @if ($seesAll)
+                <flux:select.option value="{{ User::NO_GROUP }}">{{ __('Without a group') }}</flux:select.option>
+            @endif
             @foreach ($this->groups as $group)
                 <flux:select.option value="{{ $group->id }}">
                     {{ $group->name }}@if ($group->isArchived()) ({{ __('archived') }})@endif
@@ -527,7 +548,7 @@ new class extends Component {
         />
     </div>
 
-    @if ($selected !== [])
+    @if ($seesAll && $selected !== [])
         <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-zinc-200 px-4 py-2 dark:border-zinc-700" data-test="bulk-delete-bar">
             <flux:text>{{ trans_choice(':count selected|:count selected', count($selected), ['count' => count($selected)]) }}</flux:text>
             <flux:button variant="danger" size="sm" icon="trash" wire:click="confirmBulkDelete" data-test="bulk-delete-button">
@@ -539,7 +560,7 @@ new class extends Component {
     <flux:table :paginate="$this->users" data-test="users-table">
         <flux:table.columns>
             <flux:table.column class="w-0">
-                @if ($this->selectableIds !== [])
+                @if ($seesAll && $this->selectableIds !== [])
                     <flux:checkbox
                         wire:click="toggleSelectPage"
                         :checked="array_diff($this->selectableIds, array_map('intval', $selected)) === []"
@@ -564,7 +585,7 @@ new class extends Component {
                 <flux:table.row :key="$user->id" data-test="user-row">
                     <flux:table.cell>
                         {{-- Admins und Trainer_innen werden einzeln gelöscht (E5). --}}
-                        @unless ($user->is_admin || $user->is_trainer)
+                        @unless (! $seesAll || $user->is_admin || $user->is_trainer)
                             <flux:checkbox
                                 wire:model.live="selected"
                                 value="{{ $user->id }}"
@@ -637,15 +658,17 @@ new class extends Component {
                                 </flux:tooltip>
                             @endif
 
-                            <flux:tooltip :content="__('Edit name')">
-                                <flux:button
-                                    variant="ghost"
-                                    size="sm"
-                                    icon="pencil-square"
-                                    wire:click="editName({{ $user->id }})"
-                                    data-test="user-edit-name-button"
-                                />
-                            </flux:tooltip>
+                            @if ($seesAll)
+                                <flux:tooltip :content="__('Edit name')">
+                                    <flux:button
+                                        variant="ghost"
+                                        size="sm"
+                                        icon="pencil-square"
+                                        wire:click="editName({{ $user->id }})"
+                                        data-test="user-edit-name-button"
+                                    />
+                                </flux:tooltip>
+                            @endif
 
                             @if (! $user->is(auth()->user()))
                                 <flux:tooltip :content="__('Password link')">
@@ -659,7 +682,7 @@ new class extends Component {
                                 </flux:tooltip>
                             @endif
 
-                            @if ($user->isDeletableBy(auth()->user()))
+                            @if ($seesAll && $user->isDeletableBy(auth()->user()))
                                 <flux:tooltip :content="__('Delete')">
                                     <flux:button
                                         variant="ghost"
@@ -683,6 +706,9 @@ new class extends Component {
         </flux:table.rows>
     </flux:table>
 
+    <livewire:pages::admin.users.password-link-modal />
+
+    @if ($seesAll)
     <flux:modal name="create-admin" class="max-w-lg" data-test="create-admin-modal">
         <form wire:submit="createAdmin" class="space-y-6">
             <div>
@@ -735,8 +761,6 @@ new class extends Component {
             </div>
         </form>
     </flux:modal>
-
-    <livewire:pages::admin.users.password-link-modal />
 
     <livewire:pages::admin.users.create-trainer-modal />
 
@@ -830,4 +854,5 @@ new class extends Component {
             </form>
         @endif
     </flux:modal>
+    @endif
 </section>

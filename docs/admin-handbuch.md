@@ -27,20 +27,25 @@ In ihren Gruppen können Trainer_innen:
 - Passwort-Links für Teilnehmer_innen erstellen
 - sichtbare und freigegebene Lernpfade zuweisen und wieder entfernen
 
-Sie löschen keine Konten, legen keine Gruppen an, ändern keine Gruppeneinstellungen
-und sehen weder die Nutzerliste noch die Inhaltsverwaltung. Von Lernpfaden sehen sie
-Titel und Beschreibung, nicht die Lektionen.
+Sie benutzen dieselben Seiten wie Admins und sehen dort nur, was ihre Gruppen
+betrifft: unter „Nutzer“ die eigenen Teilnehmer_innen, unter „Lernpfade“ die
+sichtbaren und freigegebenen Pfade mit Titel, Kurzbeschreibung und Lernzielen, aber
+ohne die Lektionen. Konten löschen, Namen ändern, Gruppen anlegen oder einstellen
+und Inhalte bearbeiten können nur Admins.
 
 Ein Trainer-Konto legst du unter „Nutzer“ mit „Trainer_in anlegen“ an: Name, E-Mail,
 Startpasswort und die Gruppen. Das geht nur mit einer Adresse, die noch kein Konto
 hat. Später änderst du die Zuweisung unter „Nutzer“ mit „Gruppen zuweisen“ in der
-Zeile des Kontos oder oben auf der Seite der Gruppe; sie wirkt sofort. Eine Gruppe kann mehrere Trainer_innen haben und
+Zeile des Kontos oder auf der Seite der Gruppe unter „Trainer_innen“; sie wirkt
+sofort. Eine Gruppe kann mehrere Trainer_innen haben und
 umgekehrt.
 
 ## Gruppe anlegen und Teilnehmer_innen einladen
 
-Unter „Gruppen“ legst du mit „Neue Gruppe“ eine Gruppe an. Auf ihrer Seite
-(„Gruppe verwalten“) lädst du Teilnehmer_innen ein:
+Unter „Gruppen“ legst du mit „Neue Gruppe“ eine Gruppe an. Ihre Seite („Gruppe
+verwalten“) hat die Reiter „Mitglieder“, „Lernpfade“, „Auswertung“ und für Admins
+„Trainer_innen“ und „Einstellungen“. Unter „Mitglieder“ lädst du Teilnehmer_innen
+ein:
 
 - **„Teilnehmer_in einladen“** lädt eine einzelne E-Mail-Adresse ein, auf Wunsch
   gleich mit Namen.
@@ -75,6 +80,8 @@ können; dieselbe Zahl zeigt die Gruppenübersicht. Mit „Einladung zurückzieh
 ziehst du eine Einladung zurück, ihr Link führt danach ins Leere.
 
 ### Gruppe pflegen
+
+Unter „Einstellungen“ änderst du den Namen und diese Punkte:
 
 - **Inaktivitäts-Schwelle:** Ab wie vielen Tagen ohne Aktivität die Auswertung
   Teilnehmer_innen als inaktiv meldet. Sie gilt je Gruppe.
@@ -119,7 +126,8 @@ Teilnehmer_innen sehen einen Pfad nur, wenn er **freigegeben** und **sichtbar** 
 2. **Sichtbar schalten:** „Sichtbar schalten“ in der Liste oder in der
    Detailansicht. „Unsichtbar schalten“ nimmt den Pfad für alle wieder weg.
 3. **Gruppen zuweisen:** in der Detailansicht unter „Gruppen“ (siehe
-   [Lernpfade bearbeiten](#lernpfade-bearbeiten)) oder auf der Seite der Gruppe. Ohne Zuweisung sieht den Pfad
+   [Lernpfade bearbeiten](#lernpfade-bearbeiten)) oder auf der
+   Seite der Gruppe unter „Lernpfade“. Ohne Zuweisung sieht den Pfad
    niemand, auch wenn er sichtbar ist.
 4. **Abschluss-Quiz sichtbar schalten:** Das Abschluss-Quiz hat einen eigenen
    Status. Schalte es unter „Quizze“ sichtbar, sonst sehen die Teilnehmer_innen den Pfad

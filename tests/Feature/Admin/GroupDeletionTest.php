@@ -28,7 +28,7 @@ test('deleting a group removes it for good, along with memberships and invitatio
     $quiz->teams()->attach($group);
 
     Livewire::actingAs($this->admin)
-        ->test('pages::admin.groups.show', ['team' => $group])
+        ->test('pages::admin.groups.settings', ['team' => $group])
         ->set('deleteConfirmation', 'Lehrjahr 2026')
         ->call('deleteGroup')
         ->assertHasNoErrors()
@@ -65,7 +65,7 @@ test('the checkbox deletes the apprentice accounts as well', function () {
     LessonCompletion::factory()->create(['user_id' => $first->id, 'lesson_id' => $lesson->id]);
 
     Livewire::actingAs($this->admin)
-        ->test('pages::admin.groups.show', ['team' => $group])
+        ->test('pages::admin.groups.settings', ['team' => $group])
         ->call('confirmDeleteGroup')
         ->set('deleteApprentices', true)
         ->set('deleteConfirmation', 'Lehrjahr 2026')
@@ -90,7 +90,7 @@ test('a trainer inside the group is never deleted with it', function () {
     $group->members()->attach($trainer, ['role' => TeamRole::Member->value]);
 
     Livewire::actingAs($this->admin)
-        ->test('pages::admin.groups.show', ['team' => $group])
+        ->test('pages::admin.groups.settings', ['team' => $group])
         ->call('confirmDeleteGroup')
         ->set('deleteApprentices', true)
         ->set('deleteConfirmation', 'Lehrjahr 2026')
@@ -106,7 +106,7 @@ test('a mistyped group name deletes nothing', function () {
     $learner = User::factory()->apprentice($group)->create();
 
     Livewire::actingAs($this->admin)
-        ->test('pages::admin.groups.show', ['team' => $group])
+        ->test('pages::admin.groups.settings', ['team' => $group])
         ->set('deleteApprentices', true)
         ->set('deleteConfirmation', 'Lehrjahr 2025')
         ->call('deleteGroup')
@@ -121,7 +121,7 @@ test('accounts that were not confirmed are never deleted', function (Closure $ch
     $confirmed = User::factory()->apprentice($group)->create(['name' => 'Bestätigte Person']);
 
     $page = Livewire::actingAs($this->admin)
-        ->test('pages::admin.groups.show', ['team' => $group])
+        ->test('pages::admin.groups.settings', ['team' => $group])
         ->call('confirmDeleteGroup')
         ->set('deleteApprentices', true)
         ->set('deleteConfirmation', 'Lehrjahr 2026');
@@ -157,7 +157,7 @@ test('deleting only the group does not depend on the confirmed accounts', functi
     $group = Team::factory()->create(['name' => 'Lehrjahr 2026']);
 
     $page = Livewire::actingAs($this->admin)
-        ->test('pages::admin.groups.show', ['team' => $group])
+        ->test('pages::admin.groups.settings', ['team' => $group])
         ->call('confirmDeleteGroup')
         ->set('deleteConfirmation', 'Lehrjahr 2026');
 
@@ -174,7 +174,7 @@ test('reopening the delete dialog starts from scratch', function () {
     User::factory()->apprentice($group)->create();
 
     Livewire::actingAs($this->admin)
-        ->test('pages::admin.groups.show', ['team' => $group])
+        ->test('pages::admin.groups.settings', ['team' => $group])
         // Der Knopf muss über den Server öffnen. Stünde hier wieder ein
         // `flux:modal.trigger`, liefe der Reset unten nie — der Rest des Tests
         // wäre dann grün, ohne dass die Oberfläche geschützt ist.
@@ -198,7 +198,7 @@ test('an apprentice cannot open the delete dialog', function () {
     $learner = User::factory()->apprentice($group)->create();
 
     $page = Livewire::actingAs(User::factory()->admin()->create())
-        ->test('pages::admin.groups.show', ['team' => $group]);
+        ->test('pages::admin.groups.settings', ['team' => $group]);
 
     $this->actingAs($learner);
 
@@ -212,7 +212,7 @@ test('an apprentice cannot delete a group', function () {
     $learner = User::factory()->apprentice($group)->create();
 
     $page = Livewire::actingAs(User::factory()->admin()->create())
-        ->test('pages::admin.groups.show', ['team' => $group])
+        ->test('pages::admin.groups.settings', ['team' => $group])
         ->set('deleteConfirmation', 'Lehrjahr 2026');
 
     $this->actingAs($learner);
