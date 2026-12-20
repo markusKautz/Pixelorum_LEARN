@@ -104,6 +104,7 @@ nicht, sondern speist nur den Hinweis „Seit Freigabe geändert“.
 | Wird eine Lektion gelöscht, wandern ihre Zwischen-Checks in den Pool. | `admin/learning-paths/⚡edit`, `deleteLesson()` |
 | Gemischte Quizze und Übungsquizze frieren die Fragenliste je Versuch ein, damit alte Versuche gegen ihre eigenen Fragen gewertet bleiben. | `Quiz::freezesQuestionOrder()`, `quiz_attempts.question_order` |
 | Übungsquizze ziehen nur Fragen aus Pfaden, die die Teilnehmer_innen sehen. | `BuildPracticeQuiz` |
+| Eine neue Übungsrunde ersetzt eine offene erst nach Rückfrage; die verworfene wird gelöscht und zählt nicht als Versuch. | `BuildPracticeQuiz` |
 | Teilnehmer_innen sehen nur Pfade, die ihrer Gruppe zugewiesen sind; das gilt für Pfad, Lektionen, Abschluss-Quiz, Weiterlernen und Fortschritt. | `LearningPath::visibleTo()`, `LearningPathPolicy`, `QuizPolicy` |
 | Die Gruppenauswertung zählt je Gruppe nur die Pfade, die diese Gruppe sieht. | `GroupProgressReport` |
 | Der Content-Import legt nur an; ein vorhandener Slug ergibt eine Kopie. Status und Freigabe setzt der Import selbst auf nicht sichtbar und ungeprüft, Gruppen weist er keine zu. | `ImportLearningPath::create()` |

@@ -12,6 +12,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection as BaseCollection;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 /**
@@ -32,6 +33,10 @@ new class extends Component {
 
     /** Wie viele Fragen gezogen werden sollen — eine Quelle für beide Einstiege. */
     public int $questionCount = BuildPracticeQuiz::DEFAULT_QUESTION_COUNT;
+
+    /** Ob gerade gefragt wird, was mit einer offenen Runde geschehen soll (#67). */
+    #[Locked]
+    public bool $askingAboutOpenRound = false;
 
     /**
      * Vorbelegung über `?paths=1,2` — so kann „Mein Fortschritt" direkt auf
@@ -243,8 +248,10 @@ new class extends Component {
 
     /**
      * Auswahl ziehen und direkt in die Quiz-Durchführung springen.
+     *
+     * @param  bool  $discardOpenRound  eine offene Runde ohne Rückfrage verwerfen (#67)
      */
-    public function startPractice(BuildPracticeQuiz $buildPracticeQuiz): void
+    public function startPractice(BuildPracticeQuiz $buildPracticeQuiz, bool $discardOpenRound = false): void
     {
         $this->validate([
             'selectedPathIds' => ['required', 'array', 'min:1'],
@@ -258,6 +265,13 @@ new class extends Component {
             return;
         }
 
+        if (! $discardOpenRound && $buildPracticeQuiz->openRound(Auth::user()) !== null) {
+            $this->askingAboutOpenRound = true;
+            $this->modal('open-practice-round')->show();
+
+            return;
+        }
+
         $quiz = $buildPracticeQuiz->handle(
             Auth::user(),
             $this->normalisedPathIds(),
@@ -265,6 +279,13 @@ new class extends Component {
         );
 
         $this->redirectRoute('learn.quizzes.show', ['quiz' => $quiz], navigate: true);
+    }
+
+    /** Die offene Runde für die Rückfrage; ohne Rückfrage wird nichts abgefragt. */
+    #[Computed]
+    public function openRound(): ?QuizAttempt
+    {
+        return $this->askingAboutOpenRound ? app(BuildPracticeQuiz::class)->openRound(Auth::user()) : null;
     }
 
     /**
@@ -504,4 +525,9 @@ new class extends Component {
             </div>
         </form>
     @endif
+
+    <x-learn.open-round-modal
+        :round="$this->openRound"
+        discard-action="startPractice(true)"
+    />
 </section>

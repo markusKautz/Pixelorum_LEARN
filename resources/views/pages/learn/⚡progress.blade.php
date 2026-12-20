@@ -4,11 +4,17 @@ use App\Actions\Analytics\LearnerProgressReport;
 use App\Actions\Learning\BuildPracticeQuiz;
 use App\Data\Analytics\LearnerReport;
 use App\Data\Analytics\WeakSpot;
+use App\Models\QuizAttempt;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 new class extends Component {
+    /** Welche Schwachstelle die Rückfrage zur offenen Runde betrifft (#67). */
+    #[Locked]
+    public ?int $pendingQuestionId = null;
+
     /**
      * Ausschließlich eigene Daten (Entscheidung 7): kein {user}-Parameter,
      * keine Fremdsicht, deshalb auch keine Policy — die Sicherheit steckt
@@ -44,8 +50,10 @@ new class extends Component {
      * Pfad gebaut; die Schwachstellen-Frage ist darin fest gesetzt. Fragen ohne
      * Pfad bleiben beim alten Verhalten: Sprung auf das Quiz des jüngsten
      * falschen Versuchs.
+     *
+     * @param  bool  $discardOpenRound  eine offene Runde ohne Rückfrage verwerfen (#67)
      */
-    public function practiseAgain(int $questionId): void
+    public function practiseAgain(int $questionId, bool $discardOpenRound = false): void
     {
         $spot = collect($this->report->weakSpots)
             ->first(fn (WeakSpot $s): bool => $s->question->id === $questionId);
@@ -66,7 +74,16 @@ new class extends Component {
             return;
         }
 
-        $quiz = app(BuildPracticeQuiz::class)->handle(
+        $buildPracticeQuiz = app(BuildPracticeQuiz::class);
+
+        if (! $discardOpenRound && $buildPracticeQuiz->openRound(Auth::user()) !== null) {
+            $this->pendingQuestionId = $questionId;
+            $this->modal('open-practice-round')->show();
+
+            return;
+        }
+
+        $quiz = $buildPracticeQuiz->handle(
             Auth::user(),
             [$pathId],
             BuildPracticeQuiz::DEFAULT_QUESTION_COUNT,
@@ -74,6 +91,13 @@ new class extends Component {
         );
 
         $this->redirectRoute('learn.quizzes.show', ['quiz' => $quiz], navigate: true);
+    }
+
+    /** Die offene Runde für die Rückfrage; ohne Rückfrage wird nichts abgefragt. */
+    #[Computed]
+    public function openRound(): ?QuizAttempt
+    {
+        return $this->pendingQuestionId !== null ? app(BuildPracticeQuiz::class)->openRound(Auth::user()) : null;
     }
 
     public function render(): mixed
@@ -267,4 +291,9 @@ new class extends Component {
             </flux:table.rows>
         </flux:table>
     </div>
+
+    <x-learn.open-round-modal
+        :round="$this->openRound"
+        :discard-action="'practiseAgain('.(int) $pendingQuestionId.', true)'"
+    />
 </section>
