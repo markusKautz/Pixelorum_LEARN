@@ -61,7 +61,9 @@ class CreatePasswordResetLink
         } catch (Throwable $exception) {
             Log::warning('Reset-Mail konnte nicht zugestellt werden.', [
                 'user_id' => $user->id,
-                'exception' => $exception->getMessage(),
+                // Nicht den Fehlertext: Er kann die Adresse enthalten (#76).
+                'exception' => $exception::class,
+                'code' => $exception->getCode(),
             ]);
 
             return false;
