@@ -140,9 +140,12 @@ zählen nicht als Änderung. „Freigabe zurückziehen“ nimmt die Freigabe weg
 
 ## Lernpfade bearbeiten
 
-In der Detailansicht eines Pfades:
+Die Detailansicht eines Pfades hat drei Reiter: **„Lektionen“** (Start),
+**„Gruppen“** und **„Einstellungen“**. Oben stehen für alle Reiter Freigabe,
+Sichtbar schalten, Exportieren und Aktualisierung hochladen.
 
-- **Pfad:** Titel, Slug, Kurzbeschreibung, Lernziele, Schwierigkeit, geschätzte
+- **Pfad** (Reiter „Einstellungen“, mit „Speichern“ unter dem Formular; dort auch
+  der Schalter für Problem-Meldungen und „Lernpfad löschen“): Titel, Slug, Kurzbeschreibung, Lernziele, Schwierigkeit, geschätzte
   Dauer, Bestehensgrenze. Den Slug siehst du nur: Er entsteht beim Anlegen oder Import,
   steht in jedem Link auf den Pfad und in der Content-Datei und lässt sich danach nicht
   mehr ändern. Ein neuer Titel lässt ihn unverändert.
@@ -153,20 +156,20 @@ In der Detailansicht eines Pfades:
   Abschnittstrenner. Bilder lädst du im Blockformular hoch.
 - **Quellenbelege** je Lektion und je Frage: Quelle und genau eine Fundstelle.
 - **Gruppen:** Einen sichtbaren Pfad sehen nur die zugewiesenen Gruppen; ohne
-  Zuweisung sieht ihn niemand. Die Liste der Gruppen liegt zugeklappt unter „N von M
-  Gruppen zugewiesen“. Dort weist du einzelne Gruppen mit „Zuweisen“ zu und nimmst
+  Zuweisung sieht ihn niemand. Im Reiter „Gruppen“ weist du einzelne Gruppen mit „Zuweisen“ zu und nimmst
   sie mit „Entfernen“ wieder heraus; „Allen Gruppen zuweisen“ weist alle laufenden
   Gruppen auf einmal zu, archivierte nicht. Die Änderung gilt sofort. Nimmst du eine
   Gruppe heraus, bleibt der Fortschritt ihrer Teilnehmer_innen erhalten und ist wieder da,
   sobald du sie erneut zuweist. Ist ein Pfad sichtbar, aber keiner Gruppe
-  zugewiesen, weist ein Hinweis darauf hin. In der Liste „Lernpfade“ zeigt ein
+  zugewiesen, weist ein Hinweis über den Reitern darauf hin. In der Liste „Lernpfade“ zeigt ein
   Badge, wie vielen Gruppen ein Pfad zugewiesen ist, oder „Keine Gruppe“; auf der
   Seite einer Gruppe stehen die freigegebenen Pfade, die ihr zugewiesen sind. Neue
   Gruppen bekommen nichts automatisch. Wird die einzige zugewiesene Gruppe
   gelöscht, sieht den Pfad niemand mehr. Zuweisungen gehören nicht zum Export.
 
-Oben in der Detailansicht steht dauerhaft, was einen erneuten Upload des exportierten
-Pfades verhindern würde, etwa eine fehlende Quellenangabe.
+Oben in der Detailansicht steht dauerhaft ein Hinweis, wenn ein erneuter Upload des
+exportierten Pfades scheitern würde, etwa an einer fehlenden Quellenangabe. Die
+einzelnen Probleme klappst du dort auf.
 
 Unter „Fragen“ liegt der **Fragen-Pool**. Eine Frage mit Lektion ist ein
 **Zwischen-Check** und erscheint in der Lektion; eine Frage ohne Lektion ist eine

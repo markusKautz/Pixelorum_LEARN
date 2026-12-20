@@ -31,7 +31,8 @@ Route::prefix('admin')
 
         // Die Detailseite: Admins bearbeiten, Trainer_innen weisen ihren Gruppen zu.
         // Livewire prüft die Middleware auch bei jeder Aktion der Seite.
-        Route::livewire('learning-paths/{learningPath}', 'pages::admin.learning-paths.edit')
+        Route::livewire('learning-paths/{learningPath}/{tab?}', 'pages::admin.learning-paths.edit')
+            ->whereIn('tab', ['groups', 'settings'])
             ->middleware('can:assign,learningPath')
             ->name('learning-paths.edit');
 

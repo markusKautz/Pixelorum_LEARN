@@ -438,7 +438,7 @@ new class extends Component {
                     </flux:table.cell>
                     <flux:table.cell variant="strong">
                         <span class="block max-w-xs truncate" title="{{ $path->title }}">
-                            <a href="{{ route('admin.learning-paths.edit', $path) }}" wire:navigate class="hover:underline">{{ $path->title }}</a>
+                            <a href="{{ route('admin.learning-paths.edit', ['learningPath' => $path]) }}" wire:navigate class="hover:underline">{{ $path->title }}</a>
                         </span>
                         {{-- Ohne Zuweisung sieht den Pfad niemand (#9, E12, E17). --}}
                         @if ($path->teams_count > 0)
@@ -491,7 +491,7 @@ new class extends Component {
                                 variant="ghost"
                                 size="sm"
                                 icon="user-group"
-                                :href="route('admin.learning-paths.edit', $path)"
+                                :href="route('admin.learning-paths.edit', ['learningPath' => $path])"
                                 wire:navigate
                                 data-test="path-assign-button"
                             >
@@ -543,7 +543,7 @@ new class extends Component {
                                     variant="ghost"
                                     size="sm"
                                     icon="pencil"
-                                    :href="route('admin.learning-paths.edit', $path)"
+                                    :href="route('admin.learning-paths.edit', ['learningPath' => $path])"
                                     wire:navigate
                                     data-test="path-edit-button"
                                 />

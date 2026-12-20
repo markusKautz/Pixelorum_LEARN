@@ -2,6 +2,7 @@
 
 use App\Enums\PathStatus;
 use App\Models\LearningPath;
+use App\Models\Lesson;
 use App\Models\User;
 use Livewire\Exceptions\PublicPropertyNotFoundException;
 use Livewire\Livewire;
@@ -61,24 +62,39 @@ test('editing persists all fields including the objectives roundtrip', function 
         ->and($path->pass_threshold)->toBe(70);
 });
 
-test('the save button in the header submits the path form', function () {
+test('the save button sits in the path form on the settings tab', function () {
     $path = LearningPath::factory()->create();
 
     $html = Livewire::actingAs($this->admin)
-        ->test('pages::admin.learning-paths.edit', ['learningPath' => $path])
+        ->test('pages::admin.learning-paths.edit', ['learningPath' => $path, 'tab' => 'settings'])
         ->html();
 
-    // Lucide-Diskette aus resources/views/flux/icon/save.blade.php
-    expect($html)->toContain('<form id="path-form" wire:submit="save"')
-        ->and($html)->toContain('M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7')
-        ->and($html)->toMatch('/<button[^>]*type="submit"[^>]*form="path-form"[^>]*data-test="path-save-button"|<button[^>]*form="path-form"[^>]*type="submit"[^>]*data-test="path-save-button"/');
+    expect($html)->toMatch('/<form id="path-form" wire:submit="save"[^>]*>.*data-test="path-save-button".*<\/form>/s');
 });
+
+test('the learning path page shows each tab on its own', function (?string $tab, string $shown) {
+    $path = LearningPath::factory()->create();
+    Lesson::factory()->for($path)->create(['title' => 'Erste Lektion']);
+    $sections = ['data-test="lesson-row"', 'data-test="path-groups-section"', 'data-test="path-form"'];
+
+    $response = $this->actingAs($this->admin)
+        ->get(route('admin.learning-paths.edit', ['learningPath' => $path, 'tab' => $tab]))
+        ->assertOk();
+
+    foreach ($sections as $section) {
+        $section === $shown ? $response->assertSee($section, escape: false) : $response->assertDontSee($section, escape: false);
+    }
+})->with([
+    'lessons' => [null, 'data-test="lesson-row"'],
+    'groups' => ['groups', 'data-test="path-groups-section"'],
+    'settings' => ['settings', 'data-test="path-form"'],
+]);
 
 test('the editor shows the slug read-only and a forged request cannot change it', function () {
     $path = LearningPath::factory()->create(['slug' => 'fester-slug']);
 
     $component = Livewire::actingAs($this->admin)
-        ->test('pages::admin.learning-paths.edit', ['learningPath' => $path])
+        ->test('pages::admin.learning-paths.edit', ['learningPath' => $path, 'tab' => 'settings'])
         ->assertSeeHtml('data-test="path-slug"')
         ->assertSee('fester-slug');
 

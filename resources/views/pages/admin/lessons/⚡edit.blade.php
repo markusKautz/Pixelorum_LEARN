@@ -202,7 +202,7 @@ new class extends Component {
             variant="ghost"
             size="sm"
             icon="arrow-left"
-            :href="route('admin.learning-paths.edit', $learningPath)"
+            :href="route('admin.learning-paths.edit', ['learningPath' => $learningPath])"
             wire:navigate
             data-test="back-to-path-button"
         >

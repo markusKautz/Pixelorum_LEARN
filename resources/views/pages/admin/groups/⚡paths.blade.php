@@ -195,7 +195,7 @@ new class extends Component {
             @forelse ($this->visiblePaths as $path)
                 <div wire:key="group-path-{{ $path->id }}" class="flex items-center justify-between gap-3 rounded-lg border border-zinc-200 px-3 py-2 dark:border-zinc-700" data-test="group-path-row">
                     <div class="min-w-0">
-                        <a href="{{ route('admin.learning-paths.edit', $path) }}" wire:navigate class="block truncate font-medium hover:underline">{{ $path->title }}</a>
+                        <a href="{{ route('admin.learning-paths.edit', ['learningPath' => $path]) }}" wire:navigate class="block truncate font-medium hover:underline">{{ $path->title }}</a>
                         @if (filled($path->summary))
                             <flux:text class="line-clamp-2 text-sm">{{ $path->summary }}</flux:text>
                         @endif
