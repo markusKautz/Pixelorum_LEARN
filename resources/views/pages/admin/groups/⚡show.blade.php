@@ -1,13 +1,16 @@
 <?php
 
 use App\Actions\Teams\DeleteTeam;
+use App\Exceptions\GroupMembersChangedException;
 use App\Models\LearningPath;
 use App\Models\Team;
+use App\Models\User;
 use App\Rules\TeamName;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 new class extends Component {
@@ -28,6 +31,17 @@ new class extends Component {
      * Vorauswahl. Wer die Konten mitnehmen will, sagt es ausdrücklich.
      */
     public bool $deleteApprentices = false;
+
+    /**
+     * Die Teilnehmer_innen, die der Löschdialog beim Öffnen genannt hat (#65).
+     *
+     * Nur diese Konten gelten als bestätigt. Kommt danach jemand dazu oder
+     * geht, lehnt DeleteTeam ab, und der Dialog zeigt den neuen Stand.
+     *
+     * @var array<int, int>
+     */
+    #[Locked]
+    public array $confirmedApprenticeIds = [];
 
     public function mount(Team $team): void
     {
@@ -113,11 +127,31 @@ new class extends Component {
     {
         Gate::authorize('admin');
 
+        $this->resetDeleteDialog();
+
+        $this->modal('delete-group')->show();
+    }
+
+    private function resetDeleteDialog(): void
+    {
         $this->deleteConfirmation = '';
         $this->deleteApprentices = false;
         $this->resetErrorBag('deleteConfirmation');
 
-        $this->modal('delete-group')->show();
+        unset($this->members, $this->confirmedApprentices);
+
+        $this->confirmedApprenticeIds = $this->members->modelKeys();
+    }
+
+    /**
+     * Die ersten zehn genannten Konten; mehr Namen trägt der Dialog nicht.
+     *
+     * @return Collection<int, User>
+     */
+    #[Computed]
+    public function confirmedApprentices(): Collection
+    {
+        return User::query()->whereKey($this->confirmedApprenticeIds)->orderBy('name')->limit(10)->get();
     }
 
     /**
@@ -132,13 +166,25 @@ new class extends Component {
     {
         Gate::authorize('admin');
 
+        $this->resetErrorBag('deleteConfirmation');
+
         if ($this->deleteConfirmation !== $this->team->name) {
             $this->addError('deleteConfirmation', __('The team name does not match.'));
 
             return;
         }
 
-        $deletedCount = app(DeleteTeam::class)->handle($this->team, $this->deleteApprentices);
+        try {
+            $deletedCount = app(DeleteTeam::class)->handle(
+                $this->team,
+                $this->deleteApprentices ? $this->confirmedApprenticeIds : null,
+            );
+        } catch (GroupMembersChangedException) {
+            $this->resetDeleteDialog();
+            $this->addError('deleteConfirmation', __('The group has changed since you opened this dialog. Nothing was deleted. Please check the accounts again.'));
+
+            return;
+        }
 
         Flux::toast(variant: 'success', text: $deletedCount > 0
             ? __('Group and :count apprentice accounts deleted.', ['count' => $deletedCount])
@@ -462,15 +508,25 @@ new class extends Component {
                 </flux:subheading>
             </div>
 
-            @if ($this->members->isNotEmpty())
-                {{-- Die Zahl steht im Dialog, damit das Häkchen keine abstrakte
-                     Option ist. Admins sind nie betroffen (Entscheidung 4). --}}
+            @if ($confirmedApprenticeIds !== [])
+                {{-- Zahl und Namen stehen im Dialog, damit das Häkchen keine
+                     abstrakte Option ist und ein Wechsel bei gleicher Anzahl
+                     auffällt. Admins sind nie betroffen (Entscheidung 4). --}}
                 <flux:checkbox
                     wire:model="deleteApprentices"
-                    :label="__('Also delete the :count apprentice accounts for good', ['count' => $this->members->count()])"
+                    :label="__('Also delete the :count apprentice accounts for good', ['count' => count($confirmedApprenticeIds)])"
                     :description="__('Their progress, quiz attempts and logins are deleted with them. Trainers are never affected.')"
                     data-test="delete-group-with-apprentices"
                 />
+
+                <ul class="list-inside list-disc text-sm" data-test="delete-group-names">
+                    @foreach ($this->confirmedApprentices as $apprentice)
+                        <li wire:key="delete-name-{{ $apprentice->id }}">{{ $apprentice->name }}</li>
+                    @endforeach
+                    @if (count($confirmedApprenticeIds) > 10)
+                        <li class="list-none text-zinc-500 dark:text-zinc-400">{{ __('and :count more', ['count' => count($confirmedApprenticeIds) - 10]) }}</li>
+                    @endif
+                </ul>
             @endif
 
             <flux:input

@@ -59,7 +59,8 @@ ziehst du eine Einladung zurück, ihr Link führt danach ins Leere.
   „Gruppe wieder aufnehmen“ macht es rückgängig.
 - **„Gruppe löschen“** verlangt die Eingabe des Gruppennamens. Die Konten der
   Teilnehmer_innen bleiben bestehen, außer du setzt ausdrücklich das Häkchen, sie
-  mitzulöschen.
+  mitzulöschen. Der Dialog nennt ihre Anzahl und bis zu zehn Namen. Ändert sich die
+  Gruppe, während er offen ist, löscht LEARN nichts und zeigt den neuen Stand.
 
 ## Lernpfade importieren
 

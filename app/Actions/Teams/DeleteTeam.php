@@ -4,6 +4,7 @@ namespace App\Actions\Teams;
 
 use App\Actions\Users\DeleteUser;
 use App\Concerns\GeneratesUniqueSlugs;
+use App\Exceptions\GroupMembersChangedException;
 use App\Models\Team;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Collection;
@@ -36,12 +37,25 @@ class DeleteTeam
     /**
      * Delete the group; optionally delete its apprentices along with it.
      *
-     * @param  bool  $withApprentices  Konten der Teilnehmer_innen mitlöschen
+     * Mitgelöscht werden genau die bestätigten Konten (#65). Wer nach dem
+     * Öffnen des Dialogs beigetreten ist, wurde nie bestätigt; stimmt die
+     * Gruppe nicht mehr mit der Bestätigung überein, passiert deshalb nichts.
+     *
+     * @param  array<int, int>|null  $confirmedApprenticeIds  die mitzulöschenden Konten; null lässt alle Konten bestehen
      * @return int wie viele Konten mitgelöscht wurden
+     *
+     * @throws GroupMembersChangedException
      */
-    public function handle(Team $team, bool $withApprentices = false): int
+    public function handle(Team $team, ?array $confirmedApprenticeIds = null): int
     {
-        return DB::transaction(function () use ($team, $withApprentices): int {
+        return DB::transaction(function () use ($team, $confirmedApprenticeIds): int {
+            // Erst die Einladungen, dann die Gruppe: Wer gerade beitritt, hält
+            // seine Einladung gesperrt. In dieser Reihenfolge wartet das
+            // Löschen auf den Beitritt und sieht ihn danach, statt dass sich
+            // beide gegenseitig blockieren.
+            $team->invitations()->lockForUpdate()->get();
+            Team::withTrashed()->whereKey($team->id)->lockForUpdate()->first();
+
             // **Vor** dem Löschen einsammeln: die Mitgliedschaften, über die man
             // die Teilnehmer_innen findet, kaskadieren mit der Gruppe weg.
             //
@@ -49,9 +63,14 @@ class DeleteTeam
             // dieser Gruppe angehört, ist damit auch dann nicht betroffen, wenn er
             // per Einladung mit `role = member` darin steckt (Entscheidung 4).
             /** @var Collection<int, User> $apprentices */
-            $apprentices = $withApprentices
+            $apprentices = $confirmedApprenticeIds !== null
                 ? $team->apprentices()->get()
                 : new Collection;
+
+            if ($confirmedApprenticeIds !== null
+                && $apprentices->pluck('id')->sort()->values()->all() !== collect($confirmedApprenticeIds)->sort()->values()->all()) {
+                throw new GroupMembersChangedException;
+            }
 
             $team->forceDelete();
 

@@ -864,5 +864,6 @@
     "Valid until :date. The link is shown only now; pass it on only to this person.": "Gültig bis :date. Der Link wird nur jetzt angezeigt; gib ihn nur an diese Person weiter.",
     "The reset email was sent as well.": "Die Mail zum Zurücksetzen wurde zusätzlich verschickt.",
     "No email was sent. Pass the link on yourself.": "Es wurde keine Mail verschickt. Gib den Link selbst weiter.",
-    "Done": "Fertig"
+    "Done": "Fertig",
+    "The group has changed since you opened this dialog. Nothing was deleted. Please check the accounts again.": "Die Gruppe hat sich geändert, seit du den Dialog geöffnet hast. Es wurde nichts gelöscht. Prüfe bitte die Konten noch einmal."
 }

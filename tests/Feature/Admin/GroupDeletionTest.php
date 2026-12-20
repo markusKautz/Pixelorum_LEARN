@@ -8,6 +8,7 @@ use App\Models\Quiz;
 use App\Models\Team;
 use App\Models\TeamInvitation;
 use App\Models\User;
+use Illuminate\Support\Str;
 use Livewire\Livewire;
 
 beforeEach(function () {
@@ -65,6 +66,7 @@ test('the checkbox deletes the apprentice accounts as well', function () {
 
     Livewire::actingAs($this->admin)
         ->test('pages::admin.groups.show', ['team' => $group])
+        ->call('confirmDeleteGroup')
         ->set('deleteApprentices', true)
         ->set('deleteConfirmation', 'Lehrjahr 2026')
         ->call('deleteGroup')
@@ -89,6 +91,7 @@ test('a trainer inside the group is never deleted with it', function () {
 
     Livewire::actingAs($this->admin)
         ->test('pages::admin.groups.show', ['team' => $group])
+        ->call('confirmDeleteGroup')
         ->set('deleteApprentices', true)
         ->set('deleteConfirmation', 'Lehrjahr 2026')
         ->call('deleteGroup')
@@ -111,6 +114,59 @@ test('a mistyped group name deletes nothing', function () {
 
     $this->assertDatabaseHas('teams', ['id' => $group->id]);
     $this->assertDatabaseHas('users', ['id' => $learner->id]);
+});
+
+test('accounts that were not confirmed are never deleted', function (Closure $change) {
+    $group = Team::factory()->create(['name' => 'Lehrjahr 2026']);
+    $confirmed = User::factory()->apprentice($group)->create(['name' => 'Bestätigte Person']);
+
+    $page = Livewire::actingAs($this->admin)
+        ->test('pages::admin.groups.show', ['team' => $group])
+        ->call('confirmDeleteGroup')
+        ->set('deleteApprentices', true)
+        ->set('deleteConfirmation', 'Lehrjahr 2026');
+
+    expect(Str::after($page->html(), 'data-test="delete-group-names"'))->toContain('Bestätigte Person');
+
+    $change($group, $confirmed);
+    $newcomer = User::factory()->apprentice($group)->create(['name' => 'Neue Person']);
+
+    $page->call('deleteGroup')
+        ->assertHasErrors('deleteConfirmation')
+        ->assertSet('deleteConfirmation', '')
+        ->assertSet('deleteApprentices', false)
+        ->assertSet('confirmedApprenticeIds', $group->apprentices()->orderBy('name')->pluck('users.id')->all());
+
+    expect(Team::whereKey($group->id)->exists())->toBeTrue()
+        ->and(User::whereKey([$confirmed->id, $newcomer->id])->count())->toBe(2);
+
+    // Nach erneuter Bestätigung geht es, dann auch mit dem neuen Konto.
+    $page->set('deleteApprentices', true)
+        ->set('deleteConfirmation', 'Lehrjahr 2026')
+        ->call('deleteGroup')
+        ->assertHasNoErrors()
+        ->assertRedirect(route('admin.groups.index'));
+
+    expect(User::whereKey($newcomer->id)->exists())->toBeFalse();
+})->with([
+    'someone joined' => [fn (Team $group, User $confirmed) => null],
+    'same number, other person' => [fn (Team $group, User $confirmed) => $group->members()->detach($confirmed)],
+]);
+
+test('deleting only the group does not depend on the confirmed accounts', function () {
+    $group = Team::factory()->create(['name' => 'Lehrjahr 2026']);
+
+    $page = Livewire::actingAs($this->admin)
+        ->test('pages::admin.groups.show', ['team' => $group])
+        ->call('confirmDeleteGroup')
+        ->set('deleteConfirmation', 'Lehrjahr 2026');
+
+    $newcomer = User::factory()->apprentice($group)->create();
+
+    $page->call('deleteGroup')->assertHasNoErrors();
+
+    expect(Team::withTrashed()->whereKey($group->id)->exists())->toBeFalse()
+        ->and($newcomer->fresh())->not->toBeNull();
 });
 
 test('reopening the delete dialog starts from scratch', function () {
