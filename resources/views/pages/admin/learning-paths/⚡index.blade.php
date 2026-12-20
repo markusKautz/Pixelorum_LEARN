@@ -252,14 +252,7 @@ new class extends Component {
         // vier Aggregate je Zeile. Vorgeladen sind sie Subselects derselben
         // Abfrage; ohne den Scope holt sie jede Zeile einzeln nach.
         return LearningPath::query()
-            ->when($this->isSearching(), function (Builder $query): void {
-                $term = '%'.addcslashes(trim($this->search), '%_\\').'%';
-
-                $query->where(fn (Builder $query) => $query
-                    ->whereLike('title', $term)
-                    ->orWhereLike('slug', $term)
-                    ->orWhereLike('summary', $term));
-            })
+            ->search($this->search)
             ->when($this->withOpenReports, fn (Builder $query) => $query->whereHas('reports', fn (Builder $query) => $query->open()))
             ->withCount([
                 'lessons',

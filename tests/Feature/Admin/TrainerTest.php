@@ -139,8 +139,8 @@ test('a trainer assigns and removes released paths of an assigned group', functi
 
     $page = Livewire::actingAs($this->trainer)->test('pages::admin.groups.show', ['team' => $this->own]);
 
-    $page->set('pathToAssign', $draft->id)->call('assignPath')->assertHasErrors('pathToAssign');
-    $page->set('pathToAssign', $released->id)->call('assignPath')->assertHasNoErrors();
+    Livewire::actingAs($this->trainer)->test('pages::admin.groups.show', ['team' => $this->own])->call('assignPath', $draft->id)->assertNotFound();
+    $page->call('assignPath', $released->id)->assertHasNoErrors();
     expect($this->own->learningPaths()->pluck('learning_paths.id')->all())->toBe([$released->id]);
 
     $page->call('unassignPath', $released->id);

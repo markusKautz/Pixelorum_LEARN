@@ -102,6 +102,43 @@ test('the group page lists the paths this group sees', function () {
         ->and($page->assignablePaths->pluck('title')->sort()->values()->all())->toBe(['Für eine andere Gruppe', 'Ohne Gruppe']);
 });
 
+test('the group page searches and pages the assigned paths', function () {
+    $group = Team::factory()->create();
+    $paths = LearningPath::factory()->count(11)->published()->verified()
+        ->sequence(fn ($sequence) => ['title' => "Pfad {$sequence->index}", 'position' => $sequence->index + 1, 'summary' => "Kurz {$sequence->index}"])
+        ->create();
+    $group->learningPaths()->attach($paths);
+
+    $page = Livewire::actingAs(User::factory()->admin()->create())
+        ->test('pages::admin.groups.show', ['team' => $group])
+        ->assertSee('Kurz 9')
+        ->assertDontSee('Kurz 10');
+
+    // Die zweite Seite leert sich mit ihrem letzten Pfad, die Liste springt zurück.
+    $page->call('setPage', 2, 'paths')->assertSee('Kurz 10')
+        ->call('unassignPath', $paths[10]->id)
+        ->assertSee('Kurz 0');
+
+    // Die Suche beginnt auf Seite 1, auch wenn zuvor geblättert wurde.
+    $group->learningPaths()->attach($paths[10]);
+    $page->call('setPage', 2, 'paths')->set('pathSearch', 'pfad 3');
+    expect($page->instance()->visiblePaths->pluck('title')->all())->toBe(['Pfad 3']);
+});
+
+test('the picker offers only matching paths the group does not have', function () {
+    $group = Team::factory()->create();
+    $group->learningPaths()->attach(LearningPath::factory()->published()->verified()->create(['title' => 'Netzwerk A']));
+    LearningPath::factory()->published()->verified()->create(['title' => 'Netzwerk B']);
+    LearningPath::factory()->published()->verified()->create(['title' => 'Datenbanken', 'slug' => 'db', 'summary' => null]);
+    LearningPath::factory()->create(['title' => 'Netzwerk Entwurf']);
+
+    $page = Livewire::actingAs(User::factory()->admin()->create())
+        ->test('pages::admin.groups.show', ['team' => $group])
+        ->set('assignSearch', 'netzwerk');
+
+    expect($page->instance()->assignablePaths->pluck('title')->all())->toBe(['Netzwerk B']);
+});
+
 test('group analytics count only the paths this group sees', function () {
     $group = Team::factory()->create();
     $otherGroup = Team::factory()->create();

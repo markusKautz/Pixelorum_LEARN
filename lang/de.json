@@ -877,7 +877,6 @@
     "Group trainers look after the groups assigned to them. They sign in with this start password and should change it under Settings.": "Trainer_innen betreuen die ihnen zugewiesenen Gruppen. Sie melden sich mit diesem Startpasswort an und sollten es in den Einstellungen ändern.",
     "The groups assigned to you.": "Die Gruppen, die dir zugewiesen sind.",
     "Group trainers cannot join a group as a participant.": "Trainer_innen können keiner Gruppe als Teilnehmer_in beitreten.",
-    "Please choose a learning path.": "Bitte wähle einen Lernpfad.",
     "Assign a learning path": "Lernpfad zuweisen",
     "Please choose": "Bitte wählen",
     "They look after this group: invite, remove, password links, progress and learning paths.": "Sie betreuen diese Gruppe: einladen, entfernen, Passwort-Links, Fortschritt und Lernpfade.",
@@ -887,5 +886,12 @@
     "Please choose a group trainer.": "Bitte wähle eine Trainer_in.",
     "Groups of :name": "Gruppen von :name",
     "Changes apply at once.": "Änderungen wirken sofort.",
-    "Remove :name": ":name entfernen"
+    "Remove :name": ":name entfernen",
+    "\":title\" assigned.": "„:title“ zugewiesen.",
+    "\":title\" removed.": "„:title“ entfernt.",
+    "Search learning paths …": "Lernpfade suchen …",
+    "All released paths are assigned.": "Alle freigegebenen Lernpfade sind zugewiesen.",
+    "There are more. Type to narrow down the list.": "Es gibt noch mehr. Tippe, um die Liste einzugrenzen.",
+    "Assigned paths (:count)": "Zugewiesene Lernpfade (:count)",
+    "Search assigned paths …": "Zugewiesene Lernpfade suchen …"
 }

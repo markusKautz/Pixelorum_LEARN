@@ -7,14 +7,25 @@ use App\Models\Team;
 use App\Models\User;
 use App\Rules\TeamName;
 use Flux\Flux;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
+use Livewire\WithPagination;
 
 new class extends Component {
+    use WithPagination;
+
+    private const string PATHS_PAGE = 'paths';
+
+    private const int PATHS_PER_PAGE = 10;
+
+    /** So viele Treffer zeigt das Suchfeld beim Zuweisen. */
+    private const int ASSIGNABLE_SHOWN = 20;
+
     public Team $team;
 
     public string $name = '';
@@ -25,8 +36,11 @@ new class extends Component {
     /** Das Konto in der Auswahl „Trainer_in zuweisen“. */
     public int|string|null $trainerToAssign = null;
 
-    /** Der Pfad in der Auswahl „Lernpfad zuweisen“. */
-    public int|string|null $pathToAssign = null;
+    /** Die Eingabe im Suchfeld „Lernpfad zuweisen“. */
+    public string $assignSearch = '';
+
+    /** Die Suche in den schon zugewiesenen Pfaden. */
+    public string $pathSearch = '';
 
     /** Die Namenseingabe, mit der die Gruppenlöschung bestätigt wird. */
     public string $deleteConfirmation = '';
@@ -230,23 +244,40 @@ new class extends Component {
         return $this->team->apprentices()->orderBy('name')->get();
     }
 
-    /**
-     * Die freigegebenen Pfade, die diese Gruppe sieht (#9, E12): die ihr
-     * zugewiesenen, nach der Reihenfolge der Pfadliste.
-     *
-     * @return Collection<int, LearningPath>
-     */
-    #[Computed]
-    public function visiblePaths(): Collection
+    public function updatedPathSearch(): void
     {
-        return $this->team->learningPaths()
-            ->visibleToLearners()
-            ->orderBy('position')
-            ->get();
+        $this->resetPage(self::PATHS_PAGE);
     }
 
     /**
-     * Die freigegebenen Pfade, die der Gruppe noch fehlen.
+     * Die freigegebenen Pfade, die diese Gruppe sieht (#9, E12): die ihr
+     * zugewiesenen, nach der Reihenfolge der Pfadliste, seitenweise.
+     *
+     * @return LengthAwarePaginator<int, LearningPath>
+     */
+    #[Computed]
+    public function visiblePaths(): LengthAwarePaginator
+    {
+        return $this->team->learningPaths()
+            ->visibleToLearners()
+            ->search($this->pathSearch)
+            ->orderBy('position')
+            ->orderBy('learning_paths.id')
+            ->paginate(self::PATHS_PER_PAGE, pageName: self::PATHS_PAGE);
+    }
+
+    /**
+     * Wie viele Pfade die Gruppe ohne Suche sieht.
+     */
+    #[Computed]
+    public function visiblePathCount(): int
+    {
+        return $this->team->learningPaths()->visibleToLearners()->count();
+    }
+
+    /**
+     * Die freigegebenen Pfade, die der Gruppe noch fehlen, nach der Eingabe im
+     * Suchfeld. Einer mehr als angezeigt, damit die Liste weiß, ob es weitergeht.
      *
      * @return Collection<int, LearningPath>
      */
@@ -255,33 +286,28 @@ new class extends Component {
     {
         return LearningPath::query()
             ->visibleToLearners()
-            ->whereKeyNot($this->visiblePaths->modelKeys())
+            ->whereDoesntHave('teams', fn (Builder $teams) => $teams->whereKey($this->team->id))
+            ->search($this->assignSearch)
             ->orderBy('position')
+            ->orderBy('id')
+            ->limit(self::ASSIGNABLE_SHOWN + 1)
             ->get();
     }
 
     /**
      * Der Gruppe einen freigegebenen Pfad zuweisen (#83).
      */
-    public function assignPath(): void
+    public function assignPath(int $pathId): void
     {
         Gate::authorize('assignLearningPaths', $this->team);
 
-        $path = LearningPath::query()->visibleToLearners()->find((int) $this->pathToAssign);
-
-        if ($path === null) {
-            $this->addError('pathToAssign', __('Please choose a learning path.'));
-
-            return;
-        }
+        $path = LearningPath::query()->visibleToLearners()->findOrFail($pathId);
 
         $this->team->learningPaths()->syncWithoutDetaching([$path->id]);
 
-        $this->reset('pathToAssign');
-        $this->resetErrorBag('pathToAssign');
-        unset($this->visiblePaths, $this->assignablePaths);
+        $this->forgetPaths();
 
-        Flux::toast(variant: 'success', text: __('Assignment updated.'));
+        Flux::toast(variant: 'success', text: __('":title" assigned.', ['title' => $path->title]));
     }
 
     /**
@@ -291,11 +317,24 @@ new class extends Component {
     {
         Gate::authorize('assignLearningPaths', $this->team);
 
-        $this->team->learningPaths()->detach($this->team->learningPaths()->visibleToLearners()->findOrFail($pathId)->id);
+        $path = $this->team->learningPaths()->visibleToLearners()->findOrFail($pathId);
 
-        unset($this->visiblePaths, $this->assignablePaths);
+        $this->team->learningPaths()->detach($path->id);
 
-        Flux::toast(variant: 'success', text: __('Assignment updated.'));
+        $this->forgetPaths();
+
+        // War es der letzte Pfad der Seite, stünde sie sonst leer da.
+        if ($this->visiblePaths->isEmpty() && $this->visiblePaths->currentPage() > 1) {
+            $this->setPage($this->visiblePaths->lastPage(), self::PATHS_PAGE);
+            $this->forgetPaths();
+        }
+
+        Flux::toast(variant: 'success', text: __('":title" removed.', ['title' => $path->title]));
+    }
+
+    private function forgetPaths(): void
+    {
+        unset($this->visiblePaths, $this->visiblePathCount, $this->assignablePaths);
     }
 
     /**
@@ -479,18 +518,96 @@ new class extends Component {
             <flux:subheading>{{ __('Released paths assigned to this group. Removing a path keeps the progress.') }}</flux:subheading>
         </div>
 
-        @if ($this->assignablePaths->isNotEmpty())
-            <form wire:submit="assignPath" class="flex items-end gap-2">
-                <div class="flex-1">
-                    <flux:select wire:model="pathToAssign" :label="__('Assign a learning path')" data-test="group-path-select">
-                        <flux:select.option value="">{{ __('Please choose') }}</flux:select.option>
-                        @foreach ($this->assignablePaths as $path)
-                            <flux:select.option value="{{ $path->id }}">{{ $path->title }}</flux:select.option>
-                        @endforeach
-                    </flux:select>
-                </div>
-                <flux:button variant="filled" type="submit" data-test="group-path-assign">{{ __('Assign') }}</flux:button>
-            </form>
+        {{-- Suchfeld mit Trefferliste. Der Fokus bleibt im Feld (mousedown.prevent),
+             damit sich mehrere Pfade nacheinander zuweisen lassen. --}}
+        <div
+            class="relative"
+            x-data="{
+                open: false,
+                active: -1,
+                options() { return [...this.$refs.options.querySelectorAll('[role=option]')] },
+                move(step) {
+                    this.open = true
+                    this.$nextTick(() => {
+                        const count = this.options().length
+                        if (count === 0) { this.active = -1; return }
+                        this.active = this.active < 0 ? (step > 0 ? 0 : count - 1) : (this.active + step + count) % count
+                        this.options()[this.active].scrollIntoView({ block: 'nearest' })
+                    })
+                },
+                choose() { if (this.open) this.options()[this.active]?.click() },
+            }"
+            data-test="group-path-picker"
+        >
+            <flux:input
+                wire:model.live.debounce.300ms="assignSearch"
+                icon="magnifying-glass"
+                autocomplete="off"
+                role="combobox"
+                aria-autocomplete="list"
+                aria-controls="group-path-options"
+                x-bind:aria-expanded="open.toString()"
+                x-bind:aria-activedescendant="open && active >= 0 ? (options()[active]?.id ?? null) : null"
+                x-on:focus="open = true"
+                x-on:click="open = true"
+                x-on:input="open = true; active = -1"
+                x-on:blur="open = false; active = -1"
+                x-on:keydown.down.prevent="move(1)"
+                x-on:keydown.up.prevent="move(-1)"
+                x-on:keydown.enter.prevent="choose()"
+                x-on:keydown.escape="open = false; active = -1"
+                :label="__('Assign a learning path')"
+                :placeholder="__('Search learning paths …')"
+                data-test="group-path-assign-search"
+            />
+
+            <div
+                x-ref="options"
+                x-show="open"
+                x-cloak
+                x-on:mousedown.prevent
+                id="group-path-options"
+                role="listbox"
+                aria-label="{{ __('Learning paths') }}"
+                class="absolute inset-x-0 top-full z-20 mt-1 max-h-72 overflow-y-auto rounded-lg border border-zinc-200 bg-white p-1 shadow-lg dark:border-zinc-600 dark:bg-zinc-700"
+            >
+                @forelse ($this->assignablePaths->take(self::ASSIGNABLE_SHOWN) as $path)
+                    <button
+                        type="button"
+                        role="option"
+                        tabindex="-1"
+                        id="group-path-option-{{ $path->id }}"
+                        wire:key="group-path-option-{{ $path->id }}"
+                        wire:click="assignPath({{ $path->id }})"
+                        x-bind:aria-selected="(active === {{ $loop->index }}).toString()"
+                        x-bind:class="active === {{ $loop->index }} && 'bg-zinc-100 dark:bg-zinc-600'"
+                        class="flex w-full cursor-pointer items-center justify-between gap-3 rounded-md px-3 py-2 text-start text-sm hover:bg-zinc-100 dark:hover:bg-zinc-600"
+                        data-test="group-path-option"
+                    >
+                        <span class="truncate">{{ $path->title }}</span>
+                        <flux:icon name="plus" variant="micro" class="shrink-0 text-zinc-500 dark:text-zinc-400" />
+                    </button>
+                @empty
+                    <flux:text class="px-3 py-2 text-sm">
+                        {{ trim($assignSearch) === '' ? __('All released paths are assigned.') : __('No learning paths found.') }}
+                    </flux:text>
+                @endforelse
+
+                @if ($this->assignablePaths->count() > self::ASSIGNABLE_SHOWN)
+                    <flux:text class="px-3 py-2 text-sm" data-test="group-path-more">{{ __('There are more. Type to narrow down the list.') }}</flux:text>
+                @endif
+            </div>
+        </div>
+
+        @if ($this->visiblePathCount > self::PATHS_PER_PAGE || trim($pathSearch) !== '')
+            <flux:input
+                wire:model.live.debounce.300ms="pathSearch"
+                icon="magnifying-glass"
+                clearable
+                :label="__('Assigned paths (:count)', ['count' => $this->visiblePathCount])"
+                :placeholder="__('Search assigned paths …')"
+                data-test="group-path-search"
+            />
         @endif
 
         <div class="space-y-2">
@@ -502,8 +619,8 @@ new class extends Component {
                         @else
                             <div class="truncate font-medium">{{ $path->title }}</div>
                         @endcan
-                        @if (filled($path->description))
-                            <flux:text class="line-clamp-2 text-sm">{{ $path->description }}</flux:text>
+                        @if (filled($path->summary))
+                            <flux:text class="line-clamp-2 text-sm">{{ $path->summary }}</flux:text>
                         @endif
                     </div>
 
@@ -512,9 +629,13 @@ new class extends Component {
                     </flux:button>
                 </div>
             @empty
-                <flux:text class="py-4 text-center text-zinc-500 dark:text-zinc-400">{{ __('No released paths for this group yet.') }}</flux:text>
+                <flux:text class="py-4 text-center text-zinc-500 dark:text-zinc-400">{{ trim($pathSearch) === '' ? __('No released paths for this group yet.') : __('No learning paths found.') }}</flux:text>
             @endforelse
         </div>
+
+        @if ($this->visiblePaths->hasPages())
+            <flux:pagination :paginator="$this->visiblePaths" />
+        @endif
     </div>
 
     @can('update', $team)
