@@ -11,18 +11,23 @@ new class extends Component {
     public Team $team;
 
     /**
-     * Die can:admin-Middleware schützt nur das Laden — die Autorisierung
-     * steht trotzdem hier, weil jede Livewire-Anfrage ein eigener Endpunkt
-     * ist (Sicherheits-Grundmuster seit Sprint 3).
+     * Die Middleware regelt nur das Betreten des Bereichs, ob diese Gruppe
+     * sichtbar ist, steht hier und in `hydrate()`: jede Livewire-Anfrage ist
+     * ein eigener Endpunkt (Sicherheits-Grundmuster seit Sprint 3).
      */
     public function mount(Team $team): void
     {
-        Gate::authorize('admin');
+        Gate::authorize('viewProgress', $team);
 
         // Persönliche Teams sind keine Gruppen.
         abort_if($team->is_personal, 404);
 
         $this->team = $team;
+    }
+
+    public function hydrate(): void
+    {
+        Gate::authorize('viewProgress', $this->team);
     }
 
     /**

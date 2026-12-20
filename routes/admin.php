@@ -7,12 +7,14 @@ use Illuminate\Support\Facades\Route;
 /*
  * Admin-Bereich (Konzept g): bewusst ohne EnsureTeamMembership — der Admin
  * agiert global über alle Gruppen, seine Autorität kommt aus Gate::before
- * und nicht aus Team-Rollen. Die can:admin-Middleware schützt das initiale
- * Laden der Seiten; jede Livewire-Aktion autorisiert zusätzlich einzeln.
+ * und nicht aus Team-Rollen. Trainer_innen kommen nur auf Dashboard und
+ * Gruppen (`can:manage-groups`), welche Gruppe entscheidet die TeamPolicy (#83).
+ * Die Middleware schützt das initiale Laden der Seiten; jede Livewire-Aktion
+ * autorisiert zusätzlich einzeln.
  */
 Route::prefix('admin')
     ->name('admin.')
-    ->middleware(['auth', 'verified', 'can:admin'])
+    ->middleware(['auth', 'verified', 'can:manage-groups'])
     ->group(function () {
         // Seit S5.5 gibt es ein Admin-Dashboard — der Einstieg zeigt dorthin
         // statt mitten in die Inhaltsverwaltung (Review N4).
@@ -24,6 +26,45 @@ Route::prefix('admin')
         Route::livewire('dashboard', 'pages::admin.dashboard')
             ->name('dashboard');
 
+        Route::livewire('groups', 'pages::admin.groups.index')
+            ->name('groups.index');
+
+        Route::livewire('groups/{team}', 'pages::admin.groups.show')
+            ->name('groups.show');
+
+        /*
+         * Die Auswertung hängt unter der Gruppe statt in einem eigenen
+         * Sidebar-Bereich (Sprint-5-Entscheidung 2): der Admin denkt in
+         * Gruppen, nicht in „Analytics".
+         *
+         * Der Drilldown-Parameter heißt `{member}`, obwohl das URL-Segment
+         * „learners" lautet: scopeBindings leitet den Relationsnamen aus dem
+         * Parameter ab (`member` → `Team::members()`), und ein_e Teilnehmer_in einer
+         * fremden Gruppe ergibt damit 404 statt einer Seite mit
+         * widersprüchlichem Kopf.
+         */
+        /*
+         * Ein gewöhnlicher Controller statt einer Livewire-Seite: hier wird
+         * eine Datei ausgeliefert, keine Oberfläche gerendert. Die Route
+         * autorisiert zusätzlich über die TeamPolicy, weil die Middleware nur das
+         * Betreten des Bereichs regelt.
+         */
+        Route::get('groups/{team}/invitations.csv', DownloadInvitationsController::class)
+            ->name('groups.invitations');
+
+        Route::livewire('groups/{team}/analytics', 'pages::admin.analytics.group')
+            ->name('groups.analytics');
+
+        Route::livewire('groups/{team}/learners/{member}', 'pages::admin.analytics.learner')
+            ->name('groups.learner')
+            ->scopeBindings();
+    });
+
+// Inhalte und Konten: nur Admins.
+Route::prefix('admin')
+    ->name('admin.')
+    ->middleware(['auth', 'verified', 'can:admin'])
+    ->group(function () {
         Route::livewire('learning-paths', 'pages::admin.learning-paths.index')
             ->name('learning-paths.index');
 
@@ -56,9 +97,6 @@ Route::prefix('admin')
         Route::livewire('quizzes/{quiz}', 'pages::admin.quizzes.edit')
             ->name('quizzes.edit');
 
-        Route::livewire('groups', 'pages::admin.groups.index')
-            ->name('groups.index');
-
         /*
          * Die Nutzerliste (S5.7.3) liegt bewusst **neben** den Gruppen und nicht
          * darunter: sie ist der einzige Weg zu einer Teilnehmer_in, der keiner Gruppe
@@ -66,34 +104,4 @@ Route::prefix('admin')
          */
         Route::livewire('users', 'pages::admin.users.index')
             ->name('users.index');
-
-        Route::livewire('groups/{team}', 'pages::admin.groups.show')
-            ->name('groups.show');
-
-        /*
-         * Die Auswertung hängt unter der Gruppe statt in einem eigenen
-         * Sidebar-Bereich (Sprint-5-Entscheidung 2): der Admin denkt in
-         * Gruppen, nicht in „Analytics".
-         *
-         * Der Drilldown-Parameter heißt `{member}`, obwohl das URL-Segment
-         * „learners" lautet: scopeBindings leitet den Relationsnamen aus dem
-         * Parameter ab (`member` → `Team::members()`), und ein_e Teilnehmer_in einer
-         * fremden Gruppe ergibt damit 404 statt einer Seite mit
-         * widersprüchlichem Kopf.
-         */
-        /*
-         * Ein gewöhnlicher Controller statt einer Livewire-Seite: hier wird
-         * eine Datei ausgeliefert, keine Oberfläche gerendert. Die Route
-         * autorisiert zusätzlich über die TeamPolicy, weil `can:admin` nur das
-         * Betreten des Bereichs regelt.
-         */
-        Route::get('groups/{team}/invitations.csv', DownloadInvitationsController::class)
-            ->name('groups.invitations');
-
-        Route::livewire('groups/{team}/analytics', 'pages::admin.analytics.group')
-            ->name('groups.analytics');
-
-        Route::livewire('groups/{team}/learners/{member}', 'pages::admin.analytics.learner')
-            ->name('groups.learner')
-            ->scopeBindings();
     });

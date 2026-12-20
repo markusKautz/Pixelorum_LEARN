@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 new class extends Component {
@@ -33,6 +34,7 @@ new class extends Component {
      * sind alle Eingeladenen Teilnehmer_innen; die Team-Rollen dienen dort nicht der
      * Steuerung, deshalb blendet die Gruppenverwaltung die Auswahl aus.
      */
+    #[Locked]
     public bool $roleSelectable = true;
 
     public function mount(Team $team, ?string $redirectRoute = null, bool $roleSelectable = true): void

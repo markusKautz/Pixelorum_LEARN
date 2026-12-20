@@ -197,8 +197,12 @@ test('an apprentice cannot open the delete dialog', function () {
     $group = Team::factory()->create(['name' => 'Lehrjahr 2026']);
     $learner = User::factory()->apprentice($group)->create();
 
-    Livewire::actingAs($learner)
-        ->test('pages::admin.groups.show', ['team' => $group])
+    $page = Livewire::actingAs(User::factory()->admin()->create())
+        ->test('pages::admin.groups.show', ['team' => $group]);
+
+    $this->actingAs($learner);
+
+    $page
         ->call('confirmDeleteGroup')
         ->assertForbidden();
 });
@@ -207,9 +211,13 @@ test('an apprentice cannot delete a group', function () {
     $group = Team::factory()->create(['name' => 'Lehrjahr 2026']);
     $learner = User::factory()->apprentice($group)->create();
 
-    Livewire::actingAs($learner)
+    $page = Livewire::actingAs(User::factory()->admin()->create())
         ->test('pages::admin.groups.show', ['team' => $group])
-        ->set('deleteConfirmation', 'Lehrjahr 2026')
+        ->set('deleteConfirmation', 'Lehrjahr 2026');
+
+    $this->actingAs($learner);
+
+    $page
         ->call('deleteGroup')
         ->assertForbidden();
 

@@ -102,6 +102,15 @@ class UserFactory extends Factory
     }
 
     /**
+     * Indicate that the model is a trainer of the given groups (#83).
+     */
+    public function trainer(Team ...$groups): static
+    {
+        return $this->state(fn (array $attributes) => ['is_trainer' => true])
+            ->afterCreating(fn (User $user) => $user->trainedTeams()->attach(array_column($groups, 'id')));
+    }
+
+    /**
      * Indicate that the model's name was set by an admin and is locked.
      */
     public function nameLocked(): static

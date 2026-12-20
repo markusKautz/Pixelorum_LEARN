@@ -20,12 +20,23 @@ new class extends Component {
      */
     public function mount(Team $team, User $member): void
     {
-        Gate::authorize('admin');
+        Gate::authorize('viewProgress', $team);
 
         abort_if($team->is_personal, 404);
 
         $this->team = $team;
         $this->member = $member;
+    }
+
+    /**
+     * Entzogene Zuweisung und entfernte Mitglieder wirken auch in einem
+     * noch offenen Tab (#83).
+     */
+    public function hydrate(): void
+    {
+        Gate::authorize('viewProgress', $this->team);
+
+        abort_unless($this->team->members()->whereKey($this->member->id)->exists(), 404);
     }
 
     #[Computed]

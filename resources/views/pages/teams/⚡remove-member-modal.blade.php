@@ -1,7 +1,6 @@
 <?php
 
 use App\Models\Team;
-use App\Models\User;
 use Flux\Flux;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Component;
@@ -37,7 +36,7 @@ new class extends Component {
     {
         Gate::authorize('removeMember', $this->team);
 
-        $user = User::findOrFail($this->memberId);
+        $user = $this->team->members()->findOrFail($this->memberId);
 
         if ($this->memberName === '') {
             $this->memberName = $user->name;

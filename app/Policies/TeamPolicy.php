@@ -77,7 +77,7 @@ class TeamPolicy
      */
     public function removeMember(User $user, Team $team): bool
     {
-        return $user->hasTeamPermission($team, TeamPermission::RemoveMember);
+        return $user->trains($team) || $user->hasTeamPermission($team, TeamPermission::RemoveMember);
     }
 
     /**
@@ -85,7 +85,7 @@ class TeamPolicy
      */
     public function inviteMember(User $user, Team $team): bool
     {
-        return $user->hasTeamPermission($team, TeamPermission::CreateInvitation);
+        return $user->trains($team) || $user->hasTeamPermission($team, TeamPermission::CreateInvitation);
     }
 
     /**
@@ -93,7 +93,23 @@ class TeamPolicy
      */
     public function cancelInvitation(User $user, Team $team): bool
     {
-        return $user->hasTeamPermission($team, TeamPermission::CancelInvitation);
+        return $user->trains($team) || $user->hasTeamPermission($team, TeamPermission::CancelInvitation);
+    }
+
+    /**
+     * Die Gruppenseite und die Lernfortschritte ihrer Teilnehmer_innen sehen (#83).
+     */
+    public function viewProgress(User $user, Team $team): bool
+    {
+        return $user->trains($team);
+    }
+
+    /**
+     * Der Gruppe freigegebene Lernpfade zuweisen und wieder entziehen (#83).
+     */
+    public function assignLearningPaths(User $user, Team $team): bool
+    {
+        return $user->trains($team);
     }
 
     /**

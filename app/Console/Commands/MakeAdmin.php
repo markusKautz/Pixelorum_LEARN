@@ -64,7 +64,9 @@ class MakeAdmin extends Command
             return self::SUCCESS;
         }
 
-        $user->forceFill(['is_admin' => true])->save();
+        // Ein Admin sieht ohnehin alle Gruppen; eine Trainer-Rolle entfällt (#83).
+        $user->forceFill(['is_admin' => true, 'is_trainer' => false])->save();
+        $user->trainedTeams()->detach();
 
         $this->components->info("{$user->email} wurde zum globalen Admin befördert.");
 

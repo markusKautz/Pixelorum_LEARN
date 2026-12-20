@@ -93,11 +93,13 @@ test('the group page lists the paths this group sees', function () {
     $assigned->teams()->attach($group);
     $foreign->teams()->attach(Team::factory()->create());
 
-    Livewire::actingAs($admin)
+    $page = Livewire::actingAs($admin)
         ->test('pages::admin.groups.show', ['team' => $group])
         ->assertSee('Für diese Gruppe')
-        ->assertDontSee('Ohne Gruppe')
-        ->assertDontSee('Für eine andere Gruppe');
+        ->instance();
+
+    expect($page->visiblePaths->pluck('title')->all())->toBe(['Für diese Gruppe'])
+        ->and($page->assignablePaths->pluck('title')->sort()->values()->all())->toBe(['Für eine andere Gruppe', 'Ohne Gruppe']);
 });
 
 test('group analytics count only the paths this group sees', function () {

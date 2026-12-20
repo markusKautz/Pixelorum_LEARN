@@ -7,6 +7,7 @@ use App\Models\Team;
 use App\Models\User;
 use App\Rules\TeamName;
 use Flux\Flux;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Computed;
@@ -20,6 +21,9 @@ new class extends Component {
 
     /** Ab wie vielen Tagen ohne Aktivität die Auswertung „inaktiv" meldet. */
     public int $inactivityThresholdDays = 14;
+
+    /** Der Pfad in der Auswahl „Lernpfad zuweisen“. */
+    public int|string|null $pathToAssign = null;
 
     /** Die Namenseingabe, mit der die Gruppenlöschung bestätigt wird. */
     public string $deleteConfirmation = '';
@@ -48,9 +52,16 @@ new class extends Component {
         // Persönliche Teams sind keine Gruppen — Detailseite nur für Gruppen
         abort_if($team->is_personal, 404);
 
+        Gate::authorize('viewProgress', $team);
+
         $this->team = $team;
         $this->name = $team->name;
         $this->inactivityThresholdDays = $team->inactivity_threshold_days;
+    }
+
+    public function hydrate(): void
+    {
+        Gate::authorize('viewProgress', $this->team);
     }
 
     public function renameGroup(): void
@@ -232,6 +243,89 @@ new class extends Component {
     }
 
     /**
+     * Die freigegebenen Pfade, die der Gruppe noch fehlen.
+     *
+     * @return Collection<int, LearningPath>
+     */
+    #[Computed]
+    public function assignablePaths(): Collection
+    {
+        return LearningPath::query()
+            ->visibleToLearners()
+            ->whereKeyNot($this->visiblePaths->modelKeys())
+            ->orderBy('position')
+            ->get();
+    }
+
+    /**
+     * Der Gruppe einen freigegebenen Pfad zuweisen (#83).
+     */
+    public function assignPath(): void
+    {
+        Gate::authorize('assignLearningPaths', $this->team);
+
+        $path = LearningPath::query()->visibleToLearners()->find((int) $this->pathToAssign);
+
+        if ($path === null) {
+            $this->addError('pathToAssign', __('Please choose a learning path.'));
+
+            return;
+        }
+
+        $this->team->learningPaths()->syncWithoutDetaching([$path->id]);
+
+        $this->reset('pathToAssign');
+        $this->resetErrorBag('pathToAssign');
+        unset($this->visiblePaths, $this->assignablePaths);
+
+        Flux::toast(variant: 'success', text: __('Assignment updated.'));
+    }
+
+    /**
+     * Der Gruppe einen Pfad entziehen; gespeicherter Fortschritt bleibt.
+     */
+    public function unassignPath(int $pathId): void
+    {
+        Gate::authorize('assignLearningPaths', $this->team);
+
+        $this->team->learningPaths()->detach($this->team->learningPaths()->visibleToLearners()->findOrFail($pathId)->id);
+
+        unset($this->visiblePaths, $this->assignablePaths);
+
+        Flux::toast(variant: 'success', text: __('Assignment updated.'));
+    }
+
+    /**
+     * Alle Trainer_innen; `trains_group` sagt, ob sie diese Gruppe betreuen.
+     *
+     * @return Collection<int, User>
+     */
+    #[Computed]
+    public function trainers(): Collection
+    {
+        return User::query()
+            ->where('is_trainer', true)
+            ->withExists(['trainedTeams as trains_group' => fn (Builder $teams) => $teams->whereKey($this->team->id)])
+            ->orderBy('name')
+            ->orderBy('id')
+            ->get();
+    }
+
+    /**
+     * Einer Trainer_in die Gruppe zuweisen oder entziehen (#83).
+     */
+    public function toggleTrainer(int $userId): void
+    {
+        Gate::authorize('admin');
+
+        $this->team->trainers()->toggle(User::query()->where('is_trainer', true)->findOrFail($userId)->id);
+
+        unset($this->trainers);
+
+        Flux::toast(variant: 'success', text: __('Assignment updated.'));
+    }
+
+    /**
      * @return Collection<int, \App\Models\TeamInvitation>
      */
     #[Computed]
@@ -276,6 +370,7 @@ new class extends Component {
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
+            @can('update', $team)
             <flux:button
                 variant="ghost"
                 :icon="$team->isArchived() ? 'arrow-uturn-left' : 'archive-box'"
@@ -284,6 +379,7 @@ new class extends Component {
             >
                 {{ $team->isArchived() ? __('Reactivate year') : __('Archive year') }}
             </flux:button>
+            @endcan
 
             <flux:button
                 variant="ghost"
@@ -306,6 +402,7 @@ new class extends Component {
         </flux:callout>
     @endif
 
+    @can('update', $team)
     <form wire:submit="renameGroup" class="flex items-end gap-2">
         <div class="flex-1">
             <flux:input wire:model="name" :label="__('Name')" data-test="group-name-input" />
@@ -327,6 +424,7 @@ new class extends Component {
         </div>
         <flux:button variant="filled" type="submit" data-test="inactivity-threshold-button">{{ __('Save') }}</flux:button>
     </form>
+    @endcan
 
     <div class="space-y-4">
         <div class="flex items-center justify-between">
@@ -377,6 +475,18 @@ new class extends Component {
                         <flux:text class="text-sm text-zinc-500 dark:text-zinc-400">
                             {{ __('Joined :date', ['date' => $member->pivot->created_at?->format('d.m.Y')]) }}
                         </flux:text>
+
+                        @if (! $member->is(auth()->user()))
+                            <flux:tooltip :content="__('Password link')">
+                                <flux:button
+                                    variant="ghost"
+                                    size="sm"
+                                    icon="key"
+                                    wire:click="$dispatch('open-password-link', { userId: {{ $member->id }} })"
+                                    data-test="member-password-link-button"
+                                />
+                            </flux:tooltip>
+                        @endif
 
                         <flux:modal.trigger name="remove-member-{{ $member->id }}">
                             <flux:tooltip :content="__('Remove member')">
@@ -459,24 +569,91 @@ new class extends Component {
     <div class="space-y-4" data-test="group-paths-section">
         <div>
             <flux:heading size="lg">{{ __('Learning paths') }}</flux:heading>
-            <flux:subheading>{{ __('Released paths assigned to this group. You assign a path to groups on its page.') }}</flux:subheading>
+            <flux:subheading>{{ __('Released paths assigned to this group. Removing a path keeps the progress.') }}</flux:subheading>
         </div>
 
         <div class="space-y-2">
             @forelse ($this->visiblePaths as $path)
                 <div wire:key="group-path-{{ $path->id }}" class="flex items-center justify-between gap-3 rounded-lg border border-zinc-200 px-3 py-2 dark:border-zinc-700" data-test="group-path-row">
-                    <a href="{{ route('admin.learning-paths.edit', $path) }}" wire:navigate class="min-w-0 truncate font-medium hover:underline">{{ $path->title }}</a>
+                    <div class="min-w-0">
+                        @can('admin')
+                            <a href="{{ route('admin.learning-paths.edit', $path) }}" wire:navigate class="block truncate font-medium hover:underline">{{ $path->title }}</a>
+                        @else
+                            <div class="truncate font-medium">{{ $path->title }}</div>
+                        @endcan
+                        @if (filled($path->description))
+                            <flux:text class="line-clamp-2 text-sm">{{ $path->description }}</flux:text>
+                        @endif
+                    </div>
+
+                    <flux:button variant="ghost" size="sm" icon="x-mark" wire:click="unassignPath({{ $path->id }})" data-test="group-path-remove">
+                        {{ __('Remove') }}
+                    </flux:button>
                 </div>
             @empty
                 <flux:text class="py-4 text-center text-zinc-500 dark:text-zinc-400">{{ __('No released paths for this group yet.') }}</flux:text>
             @endforelse
         </div>
+
+        @if ($this->assignablePaths->isNotEmpty())
+            <form wire:submit="assignPath" class="flex items-end gap-2">
+                <div class="flex-1">
+                    <flux:select wire:model="pathToAssign" :label="__('Assign a learning path')" data-test="group-path-select">
+                        <flux:select.option value="">{{ __('Please choose') }}</flux:select.option>
+                        @foreach ($this->assignablePaths as $path)
+                            <flux:select.option value="{{ $path->id }}">{{ $path->title }}</flux:select.option>
+                        @endforeach
+                    </flux:select>
+                </div>
+                <flux:button variant="filled" type="submit" data-test="group-path-assign">{{ __('Assign') }}</flux:button>
+            </form>
+        @endif
     </div>
+
+    @can('admin')
+        <div class="space-y-4" data-test="group-trainers-section">
+            <div>
+                <flux:heading size="lg">{{ __('Group trainers') }}</flux:heading>
+                <flux:subheading>{{ __('They look after this group: invite, remove, password links, progress and learning paths.') }}</flux:subheading>
+            </div>
+
+            <div class="space-y-2">
+                @forelse ($this->trainers as $trainer)
+                    <div wire:key="group-trainer-{{ $trainer->id }}" class="flex items-center justify-between gap-3 rounded-lg border border-zinc-200 px-3 py-2 dark:border-zinc-700" data-test="group-trainer-row">
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-2">
+                                <span class="truncate font-medium">{{ $trainer->name }}</span>
+                                @if ($trainer->trains_group)
+                                    <flux:badge size="sm" color="green" icon="check">{{ __('Assigned') }}</flux:badge>
+                                @endif
+                            </div>
+                            <flux:text class="truncate text-sm">{{ $trainer->email }}</flux:text>
+                        </div>
+
+                        <flux:button
+                            :variant="$trainer->trains_group ? 'ghost' : 'filled'"
+                            size="sm"
+                            :icon="$trainer->trains_group ? 'x-mark' : 'plus'"
+                            wire:click="toggleTrainer({{ $trainer->id }})"
+                            data-test="group-trainer-toggle"
+                        >
+                            {{ $trainer->trains_group ? __('Remove') : __('Assign') }}
+                        </flux:button>
+                    </div>
+                @empty
+                    <flux:text class="py-4 text-center text-zinc-500 dark:text-zinc-400">{{ __('No group trainers yet. You create them under Users.') }}</flux:text>
+                @endforelse
+            </div>
+        </div>
+    @endcan
+
+    <livewire:pages::admin.users.password-link-modal />
 
     <livewire:pages::teams.invite-member-modal :team="$team" redirect-route="admin.groups.show" :role-selectable="false" />
 
     <livewire:pages::admin.groups.import-invitations-modal :team="$team" />
 
+    @can('admin')
     <flux:separator />
 
     <div class="space-y-4">
@@ -545,4 +722,5 @@ new class extends Component {
             </div>
         </form>
     </flux:modal>
+    @endcan
 </section>
