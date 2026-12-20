@@ -2,7 +2,9 @@
 
 namespace App\Actions\Users;
 
+use App\Enums\QuizKind;
 use App\Exceptions\LastAdminException;
+use App\Models\Quiz;
 use App\Models\Team;
 use App\Models\TeamInvitation;
 use App\Models\User;
@@ -23,7 +25,7 @@ use Illuminate\Support\Facades\Password;
  * stehen auf `nullOnDelete` — erstellte Inhalte bleiben also erhalten und
  * verlieren nur ihren Urheber-Verweis.
  *
- * Vier Dinge kaskadieren **nicht**, weil kein Fremdschlüssel auf sie zeigt.
+ * Fünf Dinge kaskadieren **nicht**, weil kein passender Fremdschlüssel greift.
  * Genau sie wären die Reste, die ein Löschbegehren unerfüllt lassen:
  */
 class DeleteUser
@@ -77,6 +79,11 @@ class DeleteUser
             //    angelegten Kontos setzen. Über den Broker statt per DB-Zugriff:
             //    er kennt die konfigurierte Tabelle und Verbindung.
             Password::deleteToken($user);
+
+            // 5. Sein Übungsquiz. `created_by` fällt beim Löschen auf NULL, was
+            //    für redaktionelle Quizze richtig ist; den persönlichen Behälter
+            //    ließe es besitzerlos zurück (#74).
+            Quiz::query()->where('created_by', $user->id)->where('kind', QuizKind::Practice)->delete();
 
             $user->delete();
 

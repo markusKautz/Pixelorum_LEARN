@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Users\DeleteUser;
+use App\Enums\QuizKind;
 use App\Exceptions\LastAdminException;
 use App\Models\LearningPath;
 use App\Models\Lesson;
@@ -104,6 +105,39 @@ test('deleting a user keeps the content they touched', function () {
     $this->assertDatabaseHas('quizzes', ['id' => $ownQuiz->id, 'created_by' => null]);
     $this->assertDatabaseHas('quizzes', ['id' => $quiz->id]);
     $this->assertDatabaseHas('learning_paths', ['id' => $path->id, 'verified_by' => null]);
+});
+
+test('the personal practice quiz goes with the account, editorial quizzes and questions stay', function () {
+    $learner = User::factory()->apprentice()->create();
+    $question = Question::factory()->create();
+
+    $practice = Quiz::factory()->create(['kind' => QuizKind::Practice, 'created_by' => $learner->id]);
+    $editorial = Quiz::factory()->create(['created_by' => $learner->id]);
+    $othersPractice = Quiz::factory()->create(['kind' => QuizKind::Practice, 'created_by' => User::factory()->create()->id]);
+
+    foreach ([$practice, $editorial, $othersPractice] as $quiz) {
+        $quiz->questions()->attach($question, ['position' => 1]);
+    }
+
+    app(DeleteUser::class)->handle($learner);
+
+    $this->assertModelMissing($practice);
+    $this->assertDatabaseMissing('quiz_questions', ['quiz_id' => $practice->id]);
+    $this->assertDatabaseHas('quiz_questions', ['quiz_id' => $editorial->id, 'question_id' => $question->id]);
+    $this->assertDatabaseHas('quiz_questions', ['quiz_id' => $othersPractice->id, 'question_id' => $question->id]);
+});
+
+test('the migration removes only practice quizzes without an owner', function () {
+    $ownerless = Quiz::factory()->create(['kind' => QuizKind::Practice, 'created_by' => null]);
+    $owned = Quiz::factory()->create(['kind' => QuizKind::Practice, 'created_by' => User::factory()->create()->id]);
+    $editorial = Quiz::factory()->create(['created_by' => null]);
+
+    $migration = require collect(glob(database_path('migrations/*_delete_ownerless_practice_quizzes.php')))->sole();
+    $migration->up();
+
+    $this->assertModelMissing($ownerless);
+    $this->assertModelExists($owned);
+    $this->assertModelExists($editorial);
 });
 
 test('a reset link of a deleted account cannot claim the next account with that email', function () {
