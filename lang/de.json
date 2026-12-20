@@ -865,5 +865,8 @@
     "The reset email was sent as well.": "Die Mail zum Zurücksetzen wurde zusätzlich verschickt.",
     "No email was sent. Pass the link on yourself.": "Es wurde keine Mail verschickt. Gib den Link selbst weiter.",
     "Done": "Fertig",
-    "The group has changed since you opened this dialog. Nothing was deleted. Please check the accounts again.": "Die Gruppe hat sich geändert, seit du den Dialog geöffnet hast. Es wurde nichts gelöscht. Prüfe bitte die Konten noch einmal."
+    "The group has changed since you opened this dialog. Nothing was deleted. Please check the accounts again.": "Die Gruppe hat sich geändert, seit du den Dialog geöffnet hast. Es wurde nichts gelöscht. Prüfe bitte die Konten noch einmal.",
+    "You still have an open practice round": "Du hast noch eine offene Übungsrunde",
+    "You can resume it or start the new one instead. A discarded round is deleted with its answers and does not count as an attempt.": "Du kannst sie fortsetzen oder stattdessen die neue starten. Eine verworfene Runde wird samt ihren Antworten gelöscht und zählt nicht als Versuch.",
+    "Discard and start new": "Verwerfen und neu starten"
 }

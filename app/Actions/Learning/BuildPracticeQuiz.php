@@ -7,6 +7,7 @@ use App\Enums\QuizKind;
 use App\Models\LearningPath;
 use App\Models\Question;
 use App\Models\Quiz;
+use App\Models\QuizAttempt;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -43,6 +44,11 @@ class BuildPracticeQuiz
     /**
      * Build (or refill) the personal practice quiz of the given apprentice.
      *
+     * Eine noch offene Runde wird verworfen (#67): Sie hält ihre alte
+     * Fragenliste fest und würde die neue Auswahl sonst verdecken. Ob es
+     * etwas zu verwerfen gibt, fragt die Aufrufstelle vorher über
+     * {@see self::openRound()} ab und lässt es bestätigen.
+     *
      * @param  array<int, int>  $pathIds  gewünschte Pfade; ungültige oder für
      *                                    Teilnehmer_innen unsichtbare werden verworfen
      * @param  int  $count  gewünschte Fragenzahl, auf das Verfügbare gekappt
@@ -57,6 +63,10 @@ class BuildPracticeQuiz
         return DB::transaction(function () use ($learner, $questionIds): Quiz {
             $quiz = $this->practiceQuizOf($learner);
 
+            // Einen laufenden Versuch gibt es höchstens einmal; seine Antworten
+            // nimmt der Fremdschlüssel mit.
+            $quiz->attempts()->where('user_id', $learner->id)->whereNull('completed_at')->delete();
+
             /*
              * detach()+attach() statt sync(): sync() hängt jede neue Zeile
              * einzeln an (attachNew() ruft attach() je ID), attach() mit
@@ -68,6 +78,27 @@ class BuildPracticeQuiz
 
             return $quiz;
         });
+    }
+
+    /**
+     * Die offene Übungsrunde, sofern sie sich noch fortsetzen lässt (#67).
+     *
+     * Sind alle ihre Fragen inzwischen gelöscht, gibt es nichts
+     * fortzusetzen; sie wird dann beim nächsten Start still ersetzt.
+     */
+    public function openRound(User $learner): ?QuizAttempt
+    {
+        $attempt = QuizAttempt::query()
+            ->where('user_id', $learner->id)
+            ->whereNull('completed_at')
+            ->whereHas('quiz', fn (Builder $query) => $query
+                ->where('kind', QuizKind::Practice)
+                ->where('created_by', $learner->id))
+            ->first();
+
+        return $attempt !== null && Question::query()->whereKey($attempt->question_order ?? [])->exists()
+            ? $attempt
+            : null;
     }
 
     /**
