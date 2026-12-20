@@ -5,8 +5,11 @@ use App\Enums\InvitationImportStatus;
 use App\Models\Team;
 use App\Models\TeamInvitation;
 use App\Models\User;
+use App\Notifications\Teams\TeamInvitation as TeamInvitationNotification;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 
@@ -191,4 +194,41 @@ test('an apprentice cannot import a list', function () {
         ->set('file', UploadedFile::fake()->createWithContent('liste.csv', 'anna@example.at'))
         ->call('previewFile')
         ->assertForbidden();
+});
+
+test('lines that changed since the preview are skipped and reported', function () {
+    Notification::fake();
+
+    $component = Livewire::actingAs($this->admin)
+        ->test('pages::admin.groups.import-invitations-modal', ['team' => $this->group])
+        ->set('file', UploadedFile::fake()->createWithContent('liste.csv', "anna@example.at\nben@example.at\nclara@example.at\ndora@example.at"))
+        ->call('previewFile');
+
+    // Inzwischen: Anna ist beigetreten, Ben ist eingeladen, Claras Einladung schon wieder abgelaufen.
+    User::factory()->apprentice($this->group)->create(['email' => 'anna@example.at']);
+    TeamInvitation::factory()->create(['team_id' => $this->group->id, 'email' => 'ben@example.at', 'expires_at' => now()->addDay()]);
+    TeamInvitation::factory()->expired()->create(['team_id' => $this->group->id, 'email' => 'clara@example.at']);
+
+    $component->call('import')
+        ->assertHasNoErrors()
+        ->assertDispatched('toast-show', fn (string $event, array $params): bool => str_contains(json_encode($params, JSON_UNESCAPED_UNICODE), 'anna@example.at (Schon Mitglied), ben@example.at (Schon eingeladen)'));
+
+    expect(TeamInvitation::query()->pending()->orderBy('email')->pluck('email')->all())
+        ->toBe(['ben@example.at', 'clara@example.at', 'dora@example.at']);
+
+    Notification::assertSentOnDemandTimes(TeamInvitationNotification::class, 2);
+});
+
+test('checking a long list does not query per line', function () {
+    $queries = function (int $lines): int {
+        $contents = collect(range(1, $lines))->map(fn (int $i): string => "person{$i}@example.at")->implode("\n");
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        parseImport($this->group, $contents);
+
+        return count(DB::getQueryLog());
+    };
+
+    expect($queries(400))->toBe($queries(10));
 });

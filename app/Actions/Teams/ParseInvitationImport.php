@@ -5,7 +5,6 @@ namespace App\Actions\Teams;
 use App\Concerns\ProfileValidationRules;
 use App\Enums\InvitationImportStatus;
 use App\Models\Team;
-use App\Rules\UniqueTeamInvitation;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
@@ -23,19 +22,22 @@ class ParseInvitationImport
 {
     use ProfileValidationRules;
 
+    public function __construct(protected CheckInvitationAddresses $checkAddresses) {}
+
     /**
      * @return Collection<int, array{email: string, name: string|null, status: InvitationImportStatus}>
      */
     public function handle(Team $team, string $contents): Collection
     {
-        $rule = new UniqueTeamInvitation($team);
+        $entries = $this->entries($this->normalizeEncoding($contents));
+        $blocked = $this->checkAddresses->handle($team, array_column($entries, 'email'));
         $seen = [];
 
-        return collect($this->entries($this->normalizeEncoding($contents)))
-            ->map(function (array $entry) use ($rule, &$seen): array {
-                $status = $this->status($entry['email'], $entry['name'], $rule, $seen);
+        return collect($entries)
+            ->map(function (array $entry) use ($blocked, &$seen): array {
+                $status = $this->status($entry['email'], $entry['name'], $blocked, $seen);
 
-                $seen[] = $entry['email'];
+                $seen[$entry['email']] = true;
 
                 return [...$entry, 'status' => $status];
             })
@@ -108,17 +110,17 @@ class ParseInvitationImport
     /**
      * Den Zustand einer einzelnen Adresse bestimmen.
      *
-     * Für „schon Mitglied" und „schon eingeladen" wird bewusst dieselbe
-     * `UniqueTeamInvitation`-Regel benutzt wie im Einzelmodal, statt die
-     * Abfragen zu duplizieren. Ändert sich die Regel, ändert sie sich für
-     * beide Wege. Der Name wird zuletzt geprüft: Zeilen, die ohnehin nicht
-     * eingeladen würden, behalten ihre bisherige Meldung.
+     * „Schon Mitglied" und „schon eingeladen" kommen aus derselben Prüfung wie
+     * im Einzelmodal ({@see CheckInvitationAddresses}). Der Name wird zuletzt
+     * geprüft: Zeilen, die ohnehin nicht eingeladen würden, behalten ihre
+     * bisherige Meldung.
      *
-     * @param  array<int, string>  $seen
+     * @param  array<string, InvitationImportStatus>  $blocked
+     * @param  array<string, true>  $seen
      */
-    protected function status(string $email, ?string $name, UniqueTeamInvitation $rule, array $seen): InvitationImportStatus
+    protected function status(string $email, ?string $name, array $blocked, array $seen): InvitationImportStatus
     {
-        if (in_array($email, $seen, strict: true)) {
+        if (isset($seen[$email])) {
             return InvitationImportStatus::DuplicateInFile;
         }
 
@@ -126,15 +128,8 @@ class ParseInvitationImport
             return InvitationImportStatus::InvalidEmail;
         }
 
-        $message = Validator::make(['email' => $email], ['email' => [$rule]])
-            ->errors()
-            ->first('email');
-
-        return match ($message) {
-            '' => $this->isValidName($name) ? InvitationImportStatus::Valid : InvitationImportStatus::InvalidName,
-            __('This user is already a member of the team.') => InvitationImportStatus::AlreadyMember,
-            default => InvitationImportStatus::AlreadyInvited,
-        };
+        return $blocked[$email]
+            ?? ($this->isValidName($name) ? InvitationImportStatus::Valid : InvitationImportStatus::InvalidName);
     }
 
     protected function isValidName(?string $name): bool
