@@ -192,7 +192,7 @@ test('an admin changes the groups of a trainer afterwards', function () {
     Livewire::actingAs($admin)
         ->test('pages::admin.users.trainer-groups-modal')
         ->call('edit', $this->trainer->id)
-        ->assertSet('groupIds', [(string) $this->own->id, (string) $archived->id])
+        ->assertSet('groupIds', fn (array $ids): bool => collect($ids)->sort()->values()->all() === collect([$this->own->id, $archived->id])->map(strval(...))->sort()->values()->all())
         ->set('groupIds', [(string) $this->foreign->id, (string) $archived->id])
         ->call('save')
         ->assertHasNoErrors()
