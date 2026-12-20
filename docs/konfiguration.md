@@ -26,7 +26,8 @@ nur, was für LEARN selbst wichtig ist. Alles Weitere steht in der
   Worker (`php artisan queue:work`) gehen sie nicht hinaus. Die Einladung selbst und
   ihr Link entstehen trotzdem sofort. Die Beispielkonfiguration unter
   `deploy/quadlet/` startet dafür den Container `learn-queue`.
-- **Scheduler:** Einmal täglich löscht LEARN abgelaufene Einladungen. Dafür muss
+- **Scheduler:** Einmal täglich löscht LEARN abgelaufene Einladungen und
+  gescheiterte Jobs, die älter als 30 Tage sind. Dafür muss
   `php artisan schedule:run` jede Minute laufen, oder `php artisan schedule:work`
   dauerhaft. Die Beispielkonfiguration unter `deploy/quadlet/` startet dafür den
   Container `learn-scheduler` aus demselben Image wie die Anwendung.
