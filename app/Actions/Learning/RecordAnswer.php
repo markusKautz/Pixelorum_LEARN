@@ -2,6 +2,7 @@
 
 namespace App\Actions\Learning;
 
+use App\Exceptions\QuestionNotInAttemptException;
 use App\Models\Question;
 use App\Models\Quiz;
 use App\Models\QuizAttempt;
@@ -48,6 +49,8 @@ class RecordAnswer
      * @param  array<int, int>  $questionOrder  die angezeigte Reihenfolge; wird nur
      *                                          festgeschrieben, wenn das Quiz sie
      *                                          einfriert (Sprint 5.5)
+     *
+     * @throws QuestionNotInAttemptException wenn die Frage nicht zum Versuch gehört
      */
     public function handle(
         User $user,
@@ -74,6 +77,10 @@ class RecordAnswer
                 ],
             );
 
+            if (! $this->belongsToAttempt($question, $quiz, $attempt)) {
+                throw new QuestionNotInAttemptException;
+            }
+
             $attempt->responses()->firstOrCreate(
                 ['question_id' => $question->id],
                 [
@@ -84,6 +91,16 @@ class RecordAnswer
 
             return $attempt;
         });
+    }
+
+    /**
+     * Gegen dieselbe Menge, gegen die FinalizeAttempt später wertet.
+     */
+    protected function belongsToAttempt(Question $question, Quiz $quiz, QuizAttempt $attempt): bool
+    {
+        return $attempt->question_order !== null
+            ? in_array($question->id, $attempt->question_order, true)
+            : $quiz->questions()->whereKey($question->id)->exists();
     }
 
     /**
