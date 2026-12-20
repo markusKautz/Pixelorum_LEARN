@@ -1,11 +1,14 @@
 <?php
 
+use App\Actions\Analytics\ComputeLastActivity;
 use App\Actions\Analytics\LearnerProgressReport;
+use App\Actions\Learning\RecordAnswer;
 use App\Data\Analytics\PathProgressRow;
 use App\Enums\ProgressStatus;
 use App\Models\LearningPath;
 use App\Models\Lesson;
 use App\Models\LessonCompletion;
+use App\Models\Question;
 use App\Models\Quiz;
 use App\Models\QuizAttempt;
 use App\Models\User;
@@ -195,6 +198,31 @@ test('a running attempt still counts as activity', function () {
     expect($row->lastActivityAt)->not->toBeNull()
         // Ein laufender Versuch zählt aber nicht als Versuch für den Status.
         ->and($row->status)->toBe(ProgressStatus::NotStarted);
+});
+
+test('every new answer of a running attempt counts as activity, a repeated one does not', function () {
+    $path = LearningPath::factory()->published()->verified()->assignedToAllGroups()->create();
+    $quiz = Quiz::factory()->pathFinal($path)->published()->create();
+    $questions = Question::factory()->count(2)->for($path)->create();
+    $quiz->questions()->attach([$questions[0]->id => ['position' => 1], $questions[1]->id => ['position' => 2]]);
+
+    $lastActivity = fn (): array => [
+        progressRow($this->learner, $path)->lastActivityAt->toDateString(),
+        app(ComputeLastActivity::class)->handle([$this->learner->id])[$this->learner->id]->toDateString(),
+    ];
+    $answer = fn (Question $question) => app(RecordAnswer::class)->handle($this->learner, $quiz, $question, []);
+
+    $this->travelTo('2026-03-02 10:00:00');
+    $answer($questions[0]);
+    expect($lastActivity())->toBe(['2026-03-02', '2026-03-02']);
+
+    $this->travelTo('2026-03-05 10:00:00');
+    $answer($questions[1]);
+    expect($lastActivity())->toBe(['2026-03-05', '2026-03-05']);
+
+    $this->travelTo('2026-03-09 10:00:00');
+    $answer($questions[1]);
+    expect($lastActivity())->toBe(['2026-03-05', '2026-03-05']);
 });
 
 test('activity of another apprentice does not change the own row', function () {
