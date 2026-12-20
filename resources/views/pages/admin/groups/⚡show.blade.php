@@ -104,18 +104,6 @@ new class extends Component {
                             {{ __('Joined :date', ['date' => $member->pivot->created_at?->format('d.m.Y')]) }}
                         </flux:text>
 
-                        @if (! $member->is(auth()->user()))
-                            <flux:tooltip :content="__('Password link')">
-                                <flux:button
-                                    variant="ghost"
-                                    size="sm"
-                                    icon="key"
-                                    wire:click="$dispatch('open-password-link', { userId: {{ $member->id }} })"
-                                    data-test="member-password-link-button"
-                                />
-                            </flux:tooltip>
-                        @endif
-
                         <flux:modal.trigger name="remove-member-{{ $member->id }}">
                             <flux:tooltip :content="__('Remove member')">
                                 <flux:button variant="ghost" size="sm" icon="x-mark" data-test="member-remove-button" />
@@ -193,8 +181,6 @@ new class extends Component {
             </div>
         </div>
     @endif
-
-    <livewire:pages::admin.users.password-link-modal />
 
     <livewire:pages::teams.invite-member-modal :team="$team" redirect-route="admin.groups.show" :role-selectable="false" />
 

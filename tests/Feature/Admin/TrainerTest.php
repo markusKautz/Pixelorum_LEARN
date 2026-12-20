@@ -31,7 +31,7 @@ test('a trainer reaches the pages of an assigned group only', function () {
         $this->get(route($route, $this->foreign))->assertForbidden();
     }
 
-    $this->get(route('admin.groups.show', $this->own))->assertDontSee(route('admin.groups.settings', $this->own))->assertDontSee(route('admin.groups.trainers', $this->own));
+    $this->get(route('admin.groups.show', $this->own))->assertDontSee(route('admin.groups.settings', $this->own))->assertDontSee('password-link')->assertDontSee(route('admin.groups.trainers', $this->own));
     $this->get(route('admin.groups.settings', $this->own))->assertForbidden();
     $this->get(route('admin.groups.trainers', $this->own))->assertForbidden();
 
