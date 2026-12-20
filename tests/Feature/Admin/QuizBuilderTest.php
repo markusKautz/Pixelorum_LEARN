@@ -121,7 +121,7 @@ test('switching a final quiz to custom drops its path and hides the select', fun
     $quiz = Quiz::factory()->pathFinal()->create();
 
     Livewire::actingAs($this->admin)
-        ->test('pages::admin.quizzes.edit', ['quiz' => $quiz])
+        ->test('pages::admin.quizzes.edit', ['quiz' => $quiz, 'tab' => 'settings'])
         ->assertSeeHtml('data-test="quiz-path-select"')
         ->set('kind', 'custom')
         ->assertSet('quizPathId', null)
@@ -148,6 +148,40 @@ test('a manipulated payload cannot attach a path to a custom quiz', function () 
     expect($quiz->refresh()->learning_path_id)->toBeNull();
 });
 
+test('the quiz page shows each tab on its own', function (?string $tab, string $shown) {
+    $quiz = Quiz::factory()->create();
+    $sections = ['pool-picker', 'quiz-groups-section', 'quiz-title-input'];
+
+    $response = $this->actingAs($this->admin)
+        ->get(route('admin.quizzes.edit', ['quiz' => $quiz, 'tab' => $tab]))
+        ->assertOk();
+
+    foreach ($sections as $section) {
+        $section === $shown ? $response->assertSee($section) : $response->assertDontSee($section);
+    }
+
+    $this->get(route('admin.quizzes.edit', ['quiz' => $quiz]).'/unbekannt')->assertNotFound();
+})->with([
+    'questions' => [null, 'pool-picker'],
+    'groups' => ['groups', 'quiz-groups-section'],
+    'settings' => ['settings', 'quiz-title-input'],
+]);
+
+test('the search lists only pool questions that are not in the quiz yet', function () {
+    $quiz = Quiz::factory()->create();
+    $inQuiz = Question::factory()->singleChoice()->create(['prompt' => 'Schon im Quiz?']);
+    $free = Question::factory()->singleChoice()->create(['prompt' => 'Noch frei?']);
+    $quiz->questions()->attach($inQuiz->id, ['position' => 1]);
+
+    $builder = Livewire::actingAs($this->admin)->test('pages::admin.quizzes.edit', ['quiz' => $quiz]);
+
+    expect($builder->instance()->poolQuestions->pluck('id')->all())->toBe([$free->id]);
+
+    $builder->call('addQuestion', $free->id);
+
+    expect($builder->instance()->poolQuestions)->toBeEmpty();
+});
+
 test('the edit select greys out occupied paths but keeps the quiz own path (F7)', function () {
     $occupied = LearningPath::factory()->create();
     $ownPath = LearningPath::factory()->create();
@@ -155,7 +189,7 @@ test('the edit select greys out occupied paths but keeps the quiz own path (F7)'
     $quiz = Quiz::factory()->pathFinal($ownPath)->create();
 
     $component = Livewire::actingAs($this->admin)
-        ->test('pages::admin.quizzes.edit', ['quiz' => $quiz]);
+        ->test('pages::admin.quizzes.edit', ['quiz' => $quiz, 'tab' => 'settings']);
 
     // Fremd-belegter Pfad ist gesperrt; der eigene Pfad des Quiz nicht.
     expect($component->instance()->occupiedPathIds)
@@ -493,7 +527,7 @@ test('the editor deletes the quiz and returns to the list', function () {
     $quiz = Quiz::factory()->create();
 
     Livewire::actingAs($this->admin)
-        ->test('pages::admin.quizzes.edit', ['quiz' => $quiz])
+        ->test('pages::admin.quizzes.edit', ['quiz' => $quiz, 'tab' => 'settings'])
         ->assertSeeHtml('data-test="quiz-delete-button"')
         ->call('deleteQuiz')
         ->assertRedirect(route('admin.quizzes.index'));

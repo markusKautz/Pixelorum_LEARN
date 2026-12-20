@@ -225,8 +225,12 @@ mehrere Pfade ein. Ein Quiz erscheint, sobald eine seiner Fragen aus einem der
 gewählten Pfade stammt; Abschluss-Quizze erscheinen bei ihrem Pfad auch ohne Fragen.
 Suche und Auswahl stehen in der Adresse und bleiben beim Neuladen erhalten.
 
-Im Quiz-Builder fügst du Fragen aus dem Pool hinzu und ziehst sie in die
-gewünschte Reihenfolge, oder du lässt sie mit „Fragen mischen“ je Versuch mischen.
+Die Seite eines Quiz hat drei Reiter. Unter **„Fragen“** suchst du Pool-Fragen,
+grenzt sie nach Lernpfad und Typ ein und fügst sie mit Enter oder Klick hinzu;
+darunter ziehst du die Quiz-Fragen in die gewünschte Reihenfolge. **„Gruppen“**
+gibt es nur bei freien Quizzen, dort gibst du das Quiz aus. Unter
+**„Einstellungen“** änderst du Titel, Art, Bestehensgrenze und „Fragen mischen“
+(Reihenfolge je Versuch neu) und löschst das Quiz.
 
 Daneben stellen sich Teilnehmer_innen unter „Üben“ selbst **Übungsquizze** aus zufälligen
 Fragen freigegebener Pfade zusammen. Die gehören ihnen allein und erscheinen nicht in

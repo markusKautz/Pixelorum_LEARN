@@ -898,5 +898,10 @@
     "Your groups. Progress of a removed group is kept and returns when you assign it again.": "Deine Gruppen. Entfernst du eine, bleibt ihr Fortschritt erhalten und ist wieder da, sobald du sie erneut zuweist.",
     "All released learning paths. Open one to assign it to your groups.": "Alle freigegebenen Lernpfade. Öffne einen, um ihn deinen Gruppen zuzuweisen.",
     "The participants of your groups.": "Die Teilnehmer_innen deiner Gruppen.",
-    "An archived group no longer counts towards the dashboard figures. Nothing is deleted.": "Eine archivierte Gruppe zählt nicht mehr in den Kennzahlen des Dashboards. Gelöscht wird nichts."
+    "An archived group no longer counts towards the dashboard figures. Nothing is deleted.": "Eine archivierte Gruppe zählt nicht mehr in den Kennzahlen des Dashboards. Gelöscht wird nichts.",
+    "Add questions": "Fragen hinzufügen",
+    "Search questions …": "Fragen suchen …",
+    "No questions in this quiz yet. Add some with the search above.": "Dieses Quiz hat noch keine Fragen. Füge sie über die Suche oben hinzu.",
+    "A final quiz is seen by every group its learning path is assigned to.": "Ein Abschluss-Quiz sehen alle Gruppen, denen sein Lernpfad zugewiesen ist.",
+    "Deleting cannot be undone. Attempts by apprentices are deleted as well.": "Löschen lässt sich nicht rückgängig machen. Versuche von Teilnehmer_innen werden mitgelöscht."
 }

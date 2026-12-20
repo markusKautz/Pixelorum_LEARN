@@ -279,7 +279,6 @@ new class extends Component {
         <flux:table.columns>
             <flux:table.column>{{ __('Title') }}</flux:table.column>
             <flux:table.column>{{ __('Kind') }}</flux:table.column>
-            <flux:table.column>{{ __('Learning path') }}</flux:table.column>
             <flux:table.column>{{ __('Handed out to') }}</flux:table.column>
             <flux:table.column align="end">{{ __('Questions') }}</flux:table.column>
             <flux:table.column>{{ __('Status') }}</flux:table.column>
@@ -290,7 +289,7 @@ new class extends Component {
             @forelse ($this->quizzes as $quiz)
                 <flux:table.row :key="$quiz->id" data-test="quiz-row">
                     <flux:table.cell variant="strong">
-                        <span class="block max-w-xs truncate" title="{{ $quiz->title }}">{{ $quiz->title }}</span>
+                        <a href="{{ route('admin.quizzes.edit', ['quiz' => $quiz]) }}" wire:navigate class="block max-w-xs truncate hover:underline" title="{{ $quiz->title }}">{{ $quiz->title }}</a>
                         @if ($quiz->open_reports_count > 0)
                             <flux:badge size="sm" color="red" icon="flag" class="mt-1" data-test="quiz-reports-badge">
                                 {{ trans_choice('{1} :count report|[2,*] :count reports', $quiz->open_reports_count, ['count' => $quiz->open_reports_count]) }}
@@ -301,9 +300,10 @@ new class extends Component {
                         <flux:badge size="sm" :color="$quiz->kind === QuizKind::PathFinal ? 'indigo' : 'zinc'">
                             {{ $quiz->kind->label() }}
                         </flux:badge>
-                    </flux:table.cell>
-                    <flux:table.cell>
-                        <span class="block max-w-3xs truncate" @if ($quiz->learningPath !== null) title="{{ $quiz->learningPath->title }}" @endif>{{ $quiz->learningPath?->title ?? __('No path') }}</span>
+                        {{-- Nur das Abschluss-Quiz hat einen Pfad; er steht direkt darunter. --}}
+                        @if ($quiz->learningPath !== null)
+                            <span class="mt-1 block max-w-3xs truncate text-xs text-zinc-500 dark:text-zinc-400" title="{{ $quiz->learningPath->title }}" data-test="quiz-path-title">{{ $quiz->learningPath->title }}</span>
+                        @endif
                     </flux:table.cell>
                     <flux:table.cell>
                         {{-- Zeigt auf einen Blick, was schon ausgegeben ist:
@@ -371,7 +371,7 @@ new class extends Component {
                                     variant="ghost"
                                     size="sm"
                                     icon="pencil"
-                                    :href="route('admin.quizzes.edit', $quiz)"
+                                    :href="route('admin.quizzes.edit', ['quiz' => $quiz])"
                                     wire:navigate
                                     data-test="quiz-edit-button"
                                 />
@@ -387,7 +387,7 @@ new class extends Component {
                 </flux:table.row>
             @empty
                 <flux:table.row>
-                    <flux:table.cell colspan="7" class="py-8 text-center text-zinc-500 dark:text-zinc-400">
+                    <flux:table.cell colspan="6" class="py-8 text-center text-zinc-500 dark:text-zinc-400">
                         {{ $this->isFiltering() ? __('No quizzes found.') : __('No quizzes yet.') }}
                     </flux:table.cell>
                 </flux:table.row>
