@@ -21,6 +21,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\On;
 use Livewire\Component;
 use Livewire\WithPagination;
 
@@ -476,6 +477,12 @@ new class extends Component {
         $this->modal('delete-user')->close();
     }
 
+    #[On('trainer-groups-updated')]
+    public function refreshUsers(): void
+    {
+        unset($this->users);
+    }
+
     public function render(): mixed
     {
         return $this->view()->title(__('Users'));
@@ -618,6 +625,18 @@ new class extends Component {
                                 </flux:tooltip>
                             @endif
 
+                            @if ($user->is_trainer)
+                                <flux:tooltip :content="__('Assign groups')">
+                                    <flux:button
+                                        variant="ghost"
+                                        size="sm"
+                                        icon="user-group"
+                                        wire:click="$dispatch('edit-trainer-groups', { userId: {{ $user->id }} })"
+                                        data-test="user-trainer-groups-button"
+                                    />
+                                </flux:tooltip>
+                            @endif
+
                             <flux:tooltip :content="__('Edit name')">
                                 <flux:button
                                     variant="ghost"
@@ -720,6 +739,8 @@ new class extends Component {
     <livewire:pages::admin.users.password-link-modal />
 
     <livewire:pages::admin.users.create-trainer-modal />
+
+    <livewire:pages::admin.users.trainer-groups-modal />
 
     <flux:modal name="bulk-delete-users" class="max-w-lg" data-test="bulk-delete-modal">
         <form wire:submit="bulkDeleteUsers" class="space-y-6">

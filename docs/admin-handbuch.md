@@ -33,8 +33,8 @@ Titel und Beschreibung, nicht die Lektionen.
 
 Ein Trainer-Konto legst du unter „Nutzer“ mit „Trainer_in anlegen“ an: Name, E-Mail,
 Startpasswort und die Gruppen. Das geht nur mit einer Adresse, die noch kein Konto
-hat. Später änderst du die Zuweisung auf der Seite der Gruppe unter
-„Trainer_innen“; sie wirkt sofort. Eine Gruppe kann mehrere Trainer_innen haben und
+hat. Später änderst du die Zuweisung unter „Nutzer“ mit „Gruppen zuweisen“ in der
+Zeile des Kontos oder oben auf der Seite der Gruppe; sie wirkt sofort. Eine Gruppe kann mehrere Trainer_innen haben und
 umgekehrt.
 
 ## Gruppe anlegen und Teilnehmer_innen einladen
