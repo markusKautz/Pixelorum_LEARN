@@ -42,7 +42,7 @@ test('archiving a year is reversible and deletes nothing', function () {
     $member = User::factory()->apprentice($group)->create();
 
     $component = Livewire::actingAs($this->admin)
-        ->test('pages::admin.groups.show', ['team' => $group])
+        ->test('pages::admin.groups.settings', ['team' => $group])
         ->call('toggleArchived');
 
     expect($group->fresh()->isArchived())->toBeTrue()
@@ -189,11 +189,11 @@ test('renaming a group persists and refreshes the slug', function () {
     $group = Team::factory()->create(['name' => 'Alter Name']);
 
     Livewire::actingAs($this->admin)
-        ->test('pages::admin.groups.show', ['team' => $group])
+        ->test('pages::admin.groups.settings', ['team' => $group])
         ->set('name', 'Neuer Gruppenname')
         ->call('renameGroup')
         ->assertHasNoErrors()
-        ->assertRedirect(route('admin.groups.show', ['team' => 'neuer-gruppenname']));
+        ->assertRedirect(route('admin.groups.settings', ['team' => 'neuer-gruppenname']));
 
     expect($group->refresh()->name)->toBe('Neuer Gruppenname');
 });
@@ -232,7 +232,7 @@ test('apprentices are forbidden on all group routes and actions', function () {
         ->assertForbidden();
 
     $page = Livewire::actingAs(User::factory()->admin()->create())
-        ->test('pages::admin.groups.show', ['team' => $group])
+        ->test('pages::admin.groups.settings', ['team' => $group])
         ->set('name', 'Umbenannt');
 
     $this->actingAs($apprentice);
@@ -242,7 +242,7 @@ test('apprentices are forbidden on all group routes and actions', function () {
         ->assertForbidden();
 
     $page = Livewire::actingAs(User::factory()->admin()->create())
-        ->test('pages::admin.groups.show', ['team' => $group]);
+        ->test('pages::admin.groups.settings', ['team' => $group]);
 
     $this->actingAs($apprentice);
 

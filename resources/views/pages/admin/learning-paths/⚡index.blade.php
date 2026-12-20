@@ -18,6 +18,7 @@ use Flux\Flux;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Computed;
@@ -252,18 +253,28 @@ new class extends Component {
         // vier Aggregate je Zeile. Vorgeladen sind sie Subselects derselben
         // Abfrage; ohne den Scope holt sie jede Zeile einzeln nach.
         return LearningPath::query()
+            // Trainer_innen weisen nur zu, was ihre Teilnehmer_innen auch sähen (#83).
+            ->when(! $this->canEdit(), fn (Builder $query) => $query->visibleToLearners())
             ->search($this->search)
-            ->when($this->withOpenReports, fn (Builder $query) => $query->whereHas('reports', fn (Builder $query) => $query->open()))
+            ->when($this->withOpenReports && $this->canEdit(), fn (Builder $query) => $query->whereHas('reports', fn (Builder $query) => $query->open()))
             ->withCount([
                 'lessons',
                 'questions',
                 'quizzes',
-                'teams',
+                'teams' => fn (Builder $query) => $query->managedBy(Auth::user()),
                 'reports as open_reports_count' => fn (Builder $query) => $query->open(),
             ])
             ->withContentTimestamps()
             ->orderBy('position')
             ->get();
+    }
+
+    /**
+     * Admins bearbeiten, Trainer_innen sehen die Liste und weisen zu (#83).
+     */
+    public function canEdit(): bool
+    {
+        return Gate::allows('create', LearningPath::class);
     }
 
     public function isSearching(): bool
@@ -345,13 +356,16 @@ new class extends Component {
     }
 }; ?>
 
+@php($canEdit = $this->canEdit())
+
 <section class="w-full space-y-6">
     <div class="flex items-center justify-between">
         <div>
             <flux:heading size="xl">{{ __('Learning paths') }}</flux:heading>
-            <flux:subheading>{{ __('Manage the learning paths, their order, and their publication.') }}</flux:subheading>
+            <flux:subheading>{{ $canEdit ? __('Manage the learning paths, their order, and their publication.') : __('All released learning paths. Open one to assign it to your groups.') }}</flux:subheading>
         </div>
 
+        @if ($canEdit)
         <div class="flex items-center gap-2">
             <flux:modal.trigger name="import-learning-path">
                 <flux:button variant="filled" icon="arrow-up-tray" data-test="import-path-button">
@@ -365,6 +379,7 @@ new class extends Component {
                 </flux:button>
             </flux:modal.trigger>
         </div>
+        @endif
     </div>
 
     <div class="grid gap-4 sm:grid-cols-3">
@@ -377,31 +392,37 @@ new class extends Component {
             data-test="path-search-input"
         />
 
-        <div class="flex items-end pb-2">
-            <flux:switch
-                wire:model.live="withOpenReports"
-                :label="__('With open reports')"
-                data-test="path-reports-filter"
-            />
-        </div>
+        @if ($canEdit)
+            <div class="flex items-end pb-2">
+                <flux:switch
+                    wire:model.live="withOpenReports"
+                    :label="__('With open reports')"
+                    data-test="path-reports-filter"
+                />
+            </div>
+        @endif
     </div>
 
-    @if ($this->isFiltering())
+    @if ($canEdit && $this->isFiltering())
         <flux:text class="text-sm" data-test="path-sort-hint">{{ __('Clear the search and filter to change the order.') }}</flux:text>
     @endif
 
     {{-- Bei Suche oder Filter ohne `wire:sort`, siehe `sortPaths()`. --}}
-    @php($sortable = new Illuminate\View\ComponentAttributeBag($this->isFiltering() ? [] : ['wire:sort' => 'sortPaths']))
+    @php($sortable = new Illuminate\View\ComponentAttributeBag(! $canEdit || $this->isFiltering() ? [] : ['wire:sort' => 'sortPaths']))
 
     <flux:table data-test="paths-table">
         <flux:table.columns>
             <flux:table.column></flux:table.column>
             <flux:table.column>{{ __('Title') }}</flux:table.column>
-            <flux:table.column>{{ __('Status') }}</flux:table.column>
-            <flux:table.column>{{ __('Verification') }}</flux:table.column>
+            @if ($canEdit)
+                <flux:table.column>{{ __('Status') }}</flux:table.column>
+                <flux:table.column>{{ __('Verification') }}</flux:table.column>
+            @endif
             <flux:table.column align="end">{{ __('Lessons') }}</flux:table.column>
-            <flux:table.column align="end">{{ __('Questions') }}</flux:table.column>
-            <flux:table.column align="end">{{ __('Quizzes') }}</flux:table.column>
+            @if ($canEdit)
+                <flux:table.column align="end">{{ __('Questions') }}</flux:table.column>
+                <flux:table.column align="end">{{ __('Quizzes') }}</flux:table.column>
+            @endif
             <flux:table.column></flux:table.column>
         </flux:table.columns>
 
@@ -409,14 +430,16 @@ new class extends Component {
             @forelse ($this->paths as $path)
                 <flux:table.row :key="$path->id" wire:sort:item="{{ $path->id }}" data-test="path-row">
                     <flux:table.cell class="w-10">
-                        @unless ($this->isFiltering())
+                        @unless (! $canEdit || $this->isFiltering())
                             <div wire:sort:handle class="cursor-grab">
                                 <flux:icon name="bars-3" variant="mini" class="text-zinc-400" />
                             </div>
                         @endunless
                     </flux:table.cell>
                     <flux:table.cell variant="strong">
-                        <span class="block max-w-xs truncate" title="{{ $path->title }}">{{ $path->title }}</span>
+                        <span class="block max-w-xs truncate" title="{{ $path->title }}">
+                            <a href="{{ route('admin.learning-paths.edit', $path) }}" wire:navigate class="hover:underline">{{ $path->title }}</a>
+                        </span>
                         {{-- Ohne Zuweisung sieht den Pfad niemand (#9, E12, E17). --}}
                         @if ($path->teams_count > 0)
                             <flux:badge size="sm" color="sky" icon="user-group" class="mt-1" data-test="path-groups-badge">
@@ -427,12 +450,13 @@ new class extends Component {
                                 {{ __('No group') }}
                             </flux:badge>
                         @endif
-                        @if ($path->open_reports_count > 0)
+                        @if ($canEdit && $path->open_reports_count > 0)
                             <flux:badge size="sm" color="red" icon="flag" class="mt-1" data-test="path-reports-badge">
                                 {{ trans_choice('{1} :count report|[2,*] :count reports', $path->open_reports_count, ['count' => $path->open_reports_count]) }}
                             </flux:badge>
                         @endif
                     </flux:table.cell>
+                    @if ($canEdit)
                     <flux:table.cell>
                         <flux:badge size="sm" :color="$path->status === PathStatus::Published ? 'green' : 'zinc'">
                             {{ $path->status->label() }}
@@ -455,10 +479,25 @@ new class extends Component {
                             @endif
                         </div>
                     </flux:table.cell>
+                    @endif
                     <flux:table.cell align="end">{{ $path->lessons_count }}</flux:table.cell>
+                    @if ($canEdit)
                     <flux:table.cell align="end">{{ $path->questions_count }}</flux:table.cell>
                     <flux:table.cell align="end">{{ $path->quizzes_count }}</flux:table.cell>
+                    @endif
                     <flux:table.cell align="end">
+                        @unless ($canEdit)
+                            <flux:button
+                                variant="ghost"
+                                size="sm"
+                                icon="user-group"
+                                :href="route('admin.learning-paths.edit', $path)"
+                                wire:navigate
+                                data-test="path-assign-button"
+                            >
+                                {{ __('Assign') }}
+                            </flux:button>
+                        @else
                         <div class="flex items-center justify-end gap-1">
                             {{-- Veröffentlichen ohne Umweg über die Bearbeiten-Seite.
                                  Der Dialog bleibt, weil er beim Freigeben auf einen
@@ -531,6 +570,7 @@ new class extends Component {
                                 </flux:tooltip>
                             </flux:modal.trigger>
                         </div>
+                        @endunless
                     </flux:table.cell>
                 </flux:table.row>
             @empty
@@ -545,7 +585,7 @@ new class extends Component {
 
     {{-- Der Papierkorb bekommt keine eigene Seite: Er ist meistens leer, und
          eine leere Seite, die man erst ansteuern muss, sieht niemand. --}}
-    @if ($this->trashedPaths->isNotEmpty())
+    @if ($canEdit && $this->trashedPaths->isNotEmpty())
         <div class="space-y-3" data-test="paths-trash">
             <div>
                 <flux:heading size="lg">{{ __('Deleted learning paths') }}</flux:heading>
@@ -666,6 +706,7 @@ new class extends Component {
         @endforeach
     @endif
 
+    @if ($canEdit)
     @foreach ($this->paths as $path)
         @if ($path->status === PathStatus::Published)
             <flux:modal wire:key="unpublish-path-modal-{{ $path->id }}" :name="'unpublish-path-'.$path->id" focusable class="max-w-lg">
@@ -768,4 +809,5 @@ new class extends Component {
     {{-- Ein Trigger allein rendert das Kind-Modal nicht; es wird wie in der
          Gruppenverwaltung ausdrücklich eingebunden. --}}
     <livewire:pages::admin.learning-paths.import-path-modal />
+    @endif
 </section>

@@ -182,7 +182,7 @@ test('the inactivity flag follows the threshold set on the group', function () {
 
 test('the inactivity threshold can be saved on the group page', function () {
     Livewire::actingAs($this->admin)
-        ->test('pages::admin.groups.show', ['team' => $this->group])
+        ->test('pages::admin.groups.settings', ['team' => $this->group])
         ->assertSet('inactivityThresholdDays', 14)
         ->set('inactivityThresholdDays', 21)
         ->call('saveThreshold')
@@ -193,7 +193,7 @@ test('the inactivity threshold can be saved on the group page', function () {
 
 test('the inactivity threshold rejects values outside one to 365 days', function (int $value) {
     Livewire::actingAs($this->admin)
-        ->test('pages::admin.groups.show', ['team' => $this->group])
+        ->test('pages::admin.groups.settings', ['team' => $this->group])
         ->set('inactivityThresholdDays', $value)
         ->call('saveThreshold')
         ->assertHasErrors(['inactivityThresholdDays']);
@@ -215,7 +215,7 @@ test('the inactivity threshold error names the field in German', function () {
      * bildet nur ein einzelner Request ab.
      */
     $component = Livewire::actingAs($this->admin)
-        ->test('pages::admin.groups.show', ['team' => $this->group])
+        ->test('pages::admin.groups.settings', ['team' => $this->group])
         ->update(
             calls: [['method' => 'saveThreshold', 'params' => [], 'path' => '']],
             updates: ['inactivityThresholdDays' => ''],
@@ -233,7 +233,7 @@ test('an apprentice cannot save the inactivity threshold', function () {
     $apprentice = User::factory()->apprentice($this->group)->create();
 
     $page = Livewire::actingAs(User::factory()->admin()->create())
-        ->test('pages::admin.groups.show', ['team' => $this->group])
+        ->test('pages::admin.groups.settings', ['team' => $this->group])
         ->set('inactivityThresholdDays', 99);
 
     $this->actingAs($apprentice);

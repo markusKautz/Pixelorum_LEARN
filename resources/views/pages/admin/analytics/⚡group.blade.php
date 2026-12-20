@@ -53,35 +53,7 @@ new class extends Component {
 @endphp
 
 <section class="w-full space-y-8">
-    <div>
-        <flux:button
-            variant="ghost"
-            size="sm"
-            icon="arrow-left"
-            :href="route('admin.groups.index')"
-            wire:navigate
-            data-test="back-to-groups-button"
-        >
-            {{ __('Groups') }}
-        </flux:button>
-    </div>
-
-    <div class="flex flex-wrap items-start justify-between gap-4">
-        <div>
-            <flux:heading size="xl">{{ $team->name }}</flux:heading>
-            <flux:subheading>{{ __('How far this group has come.') }}</flux:subheading>
-        </div>
-
-        <flux:button
-            variant="ghost"
-            icon="user-group"
-            :href="route('admin.groups.show', $team)"
-            wire:navigate
-            data-test="manage-members-button"
-        >
-            {{ __('Manage members') }}
-        </flux:button>
-    </div>
+    <x-admin.group-header :team="$team" current="analytics" />
 
     <div class="grid gap-4 sm:grid-cols-3">
         <flux:card class="flex flex-col justify-between gap-2" data-test="summary-average">

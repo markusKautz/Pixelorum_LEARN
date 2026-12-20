@@ -893,5 +893,10 @@
     "All released paths are assigned.": "Alle freigegebenen Lernpfade sind zugewiesen.",
     "There are more. Type to narrow down the list.": "Es gibt noch mehr. Tippe, um die Liste einzugrenzen.",
     "Assigned paths (:count)": "Zugewiesene Lernpfade (:count)",
-    "Search assigned paths …": "Zugewiesene Lernpfade suchen …"
+    "Search assigned paths …": "Zugewiesene Lernpfade suchen …",
+    "Assign to all my groups": "Allen meinen Gruppen zuweisen",
+    "Your groups. Progress of a removed group is kept and returns when you assign it again.": "Deine Gruppen. Entfernst du eine, bleibt ihr Fortschritt erhalten und ist wieder da, sobald du sie erneut zuweist.",
+    "All released learning paths. Open one to assign it to your groups.": "Alle freigegebenen Lernpfade. Öffne einen, um ihn deinen Gruppen zuzuweisen.",
+    "The participants of your groups.": "Die Teilnehmer_innen deiner Gruppen.",
+    "An archived group no longer counts towards the dashboard figures. Nothing is deleted.": "Eine archivierte Gruppe zählt nicht mehr in den Kennzahlen des Dashboards. Gelöscht wird nichts."
 }

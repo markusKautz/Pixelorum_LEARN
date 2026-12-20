@@ -7,8 +7,8 @@ use Illuminate\Support\Facades\Route;
 /*
  * Admin-Bereich (Konzept g): bewusst ohne EnsureTeamMembership — der Admin
  * agiert global über alle Gruppen, seine Autorität kommt aus Gate::before
- * und nicht aus Team-Rollen. Trainer_innen kommen nur auf Dashboard und
- * Gruppen (`can:manage-groups`), welche Gruppe entscheidet die TeamPolicy (#83).
+ * und nicht aus Team-Rollen. Trainer_innen benutzen dieselben Seiten
+ * (`can:manage-groups`) und sehen dort nur, was ihre Gruppen betrifft (#83).
  * Die Middleware schützt das initiale Laden der Seiten; jede Livewire-Aktion
  * autorisiert zusätzlich einzeln.
  */
@@ -26,11 +26,39 @@ Route::prefix('admin')
         Route::livewire('dashboard', 'pages::admin.dashboard')
             ->name('dashboard');
 
+        Route::livewire('learning-paths', 'pages::admin.learning-paths.index')
+            ->name('learning-paths.index');
+
+        // Die Detailseite: Admins bearbeiten, Trainer_innen weisen ihren Gruppen zu.
+        // Livewire prüft die Middleware auch bei jeder Aktion der Seite.
+        Route::livewire('learning-paths/{learningPath}', 'pages::admin.learning-paths.edit')
+            ->middleware('can:assign,learningPath')
+            ->name('learning-paths.edit');
+
+        /*
+         * Die Nutzerliste (S5.7.3) liegt bewusst **neben** den Gruppen und nicht
+         * darunter: sie ist der einzige Weg zu einer Teilnehmer_in, der keiner Gruppe
+         * angehört — genau der Zustand, den eine Gruppenlöschung hinterlässt.
+         */
+        Route::livewire('users', 'pages::admin.users.index')
+            ->name('users.index');
+
         Route::livewire('groups', 'pages::admin.groups.index')
             ->name('groups.index');
 
         Route::livewire('groups/{team}', 'pages::admin.groups.show')
             ->name('groups.show');
+
+        Route::livewire('groups/{team}/learning-paths', 'pages::admin.groups.paths')
+            ->name('groups.paths');
+
+        Route::livewire('groups/{team}/trainers', 'pages::admin.groups.trainers')
+            ->middleware('can:admin')
+            ->name('groups.trainers');
+
+        Route::livewire('groups/{team}/settings', 'pages::admin.groups.settings')
+            ->middleware('can:admin')
+            ->name('groups.settings');
 
         /*
          * Die Auswertung hängt unter der Gruppe statt in einem eigenen
@@ -60,17 +88,11 @@ Route::prefix('admin')
             ->scopeBindings();
     });
 
-// Inhalte und Konten: nur Admins.
+// Inhalte bearbeiten: nur Admins.
 Route::prefix('admin')
     ->name('admin.')
     ->middleware(['auth', 'verified', 'can:admin'])
     ->group(function () {
-        Route::livewire('learning-paths', 'pages::admin.learning-paths.index')
-            ->name('learning-paths.index');
-
-        Route::livewire('learning-paths/{learningPath}', 'pages::admin.learning-paths.edit')
-            ->name('learning-paths.edit');
-
         Route::livewire('learning-paths/{learningPath}/review', 'pages::admin.learning-paths.review')
             ->name('learning-paths.review');
 
@@ -97,11 +119,4 @@ Route::prefix('admin')
         Route::livewire('quizzes/{quiz}', 'pages::admin.quizzes.edit')
             ->name('quizzes.edit');
 
-        /*
-         * Die Nutzerliste (S5.7.3) liegt bewusst **neben** den Gruppen und nicht
-         * darunter: sie ist der einzige Weg zu einer Teilnehmer_in, der keiner Gruppe
-         * angehört — genau der Zustand, den eine Gruppenlöschung hinterlässt.
-         */
-        Route::livewire('users', 'pages::admin.users.index')
-            ->name('users.index');
     });

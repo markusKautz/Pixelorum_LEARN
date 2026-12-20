@@ -23,26 +23,30 @@ test('a trainer reaches the pages of an assigned group only', function () {
     $this->actingAs($this->trainer);
 
     $this->get(route('dashboard'))->assertRedirect(route('admin.dashboard'));
-    $this->get(route('admin.dashboard'))->assertOk()->assertDontSee(route('admin.users.index'))->assertDontSee(route('admin.learning-paths.index'));
+    $this->get(route('admin.dashboard'))->assertOk()->assertSee(route('admin.users.index'))->assertSee(route('admin.learning-paths.index'))->assertDontSee(route('admin.quizzes.index'));
     $this->get(route('admin.groups.index'))->assertOk()->assertSee('Eigene Gruppe')->assertDontSee('Fremde Gruppe')->assertDontSee('new-group-button');
 
-    foreach (['admin.groups.show', 'admin.groups.analytics', 'admin.groups.invitations'] as $route) {
+    foreach (['admin.groups.show', 'admin.groups.paths', 'admin.groups.analytics', 'admin.groups.invitations'] as $route) {
         $this->get(route($route, $this->own))->assertOk();
         $this->get(route($route, $this->foreign))->assertForbidden();
     }
+
+    $this->get(route('admin.groups.show', $this->own))->assertDontSee(route('admin.groups.settings', $this->own))->assertDontSee(route('admin.groups.trainers', $this->own));
+    $this->get(route('admin.groups.settings', $this->own))->assertForbidden();
+    $this->get(route('admin.groups.trainers', $this->own))->assertForbidden();
 
     $this->get(route('admin.groups.learner', [$this->own, $this->ownLearner]))->assertOk();
     $this->get(route('admin.groups.learner', [$this->foreign, $this->foreignLearner]))->assertForbidden();
     $this->get(route('admin.groups.learner', [$this->own, $this->foreignLearner]))->assertNotFound();
 });
 
-test('content and accounts stay closed to trainers', function (string $route) {
+test('editing content stays closed to trainers', function (string $route) {
     $path = LearningPath::factory()->published()->verified()->create();
 
     $this->actingAs($this->trainer)->get(route($route, str_contains($route, 'index') || str_contains($route, 'create') ? [] : $path))->assertForbidden();
 })->with([
-    'admin.learning-paths.index', 'admin.learning-paths.edit', 'admin.learning-paths.review', 'admin.learning-paths.export',
-    'admin.questions.index', 'admin.questions.create', 'admin.quizzes.index', 'admin.users.index',
+    'admin.learning-paths.review', 'admin.learning-paths.export',
+    'admin.questions.index', 'admin.questions.create', 'admin.quizzes.index',
 ]);
 
 test('the dashboard counts only the assigned groups', function () {
@@ -52,17 +56,63 @@ test('the dashboard counts only the assigned groups', function () {
         ->and($dashboard->learnerCount)->toBe(1);
 });
 
-test('a trainer cannot change, create or delete the group or its trainers', function (string $action, array $arguments = []) {
-    Livewire::actingAs($this->trainer)
-        ->test('pages::admin.groups.show', ['team' => $this->own])
-        ->assertDontSee('group-delete-button')
-        ->assertDontSee('group-rename-button')
-        ->assertDontSee('group-trainers-section')
-        ->call($action, ...$arguments)
-        ->assertForbidden();
+test('a trainer cannot change or delete the group or its trainers', function (string $page, string $action, array $arguments = []) {
+    $component = Livewire::actingAs(User::factory()->admin()->create())->test("pages::admin.groups.{$page}", ['team' => $this->own]);
+
+    $this->actingAs($this->trainer);
+
+    $component->call($action, ...$arguments)->assertForbidden();
 })->with([
-    ['renameGroup'], ['saveThreshold'], ['toggleArchived'], ['confirmDeleteGroup'], ['deleteGroup'], ['assignTrainer'], ['unassignTrainer', [1]],
+    ['settings', 'renameGroup'], ['settings', 'saveThreshold'], ['settings', 'toggleArchived'], ['settings', 'confirmDeleteGroup'], ['settings', 'deleteGroup'],
+    ['trainers', 'assignTrainer'], ['trainers', 'unassignTrainer', [1]],
 ]);
+
+test('trainers use the learning path pages to assign their own groups only', function () {
+    $released = LearningPath::factory()->published()->verified()->create(['title' => 'Netzwerke', 'summary' => 'Kurz gesagt']);
+    $draft = LearningPath::factory()->create(['title' => 'Entwurf']);
+    $released->teams()->attach($this->foreign);
+
+    $this->actingAs($this->trainer);
+
+    $this->get(route('admin.learning-paths.index'))->assertOk()
+        ->assertSee('Netzwerke')->assertDontSee('Entwurf')->assertSee('path-assign-button')
+        ->assertDontSee('new-path-button')->assertDontSee('path-delete-button')->assertDontSee('path-groups-badge');
+    $this->get(route('admin.learning-paths.edit', $draft))->assertForbidden();
+    $this->get(route('admin.learning-paths.edit', $released))->assertOk()
+        ->assertSee('Kurz gesagt')->assertSee('Eigene Gruppe')->assertDontSee('Fremde Gruppe')
+        ->assertDontSee('path-form')->assertDontSee('delete-path-button')->assertDontSee('lesson-row');
+
+    $page = fn () => Livewire::actingAs($this->trainer)->test('pages::admin.learning-paths.edit', ['learningPath' => $released]);
+
+    $page()->call('toggleGroup', $this->own->id)->assertHasNoErrors();
+    $page()->call('toggleGroup', $this->foreign->id)->assertNotFound();
+    expect($released->teams()->pluck('teams.id')->sort()->values()->all())->toBe([$this->own->id, $this->foreign->id]);
+
+    $page()->call('toggleGroup', $this->own->id)->call('assignAllGroups');
+    expect($released->teams()->pluck('teams.id')->sort()->values()->all())->toBe([$this->own->id, $this->foreign->id]);
+
+    foreach (['save', 'publish', 'deletePath', 'export'] as $action) {
+        $page()->call($action)->assertForbidden();
+    }
+});
+
+test('trainers see only the participants of their groups in the user list', function () {
+    $this->actingAs($this->trainer)->get(route('admin.users.index'))->assertOk()
+        ->assertSee('Eigene Person')->assertDontSee('Fremde Person')->assertDontSee('Fremde Gruppe')
+        ->assertSee('user-password-link-button')->assertSee('user-analytics-button')
+        ->assertDontSee('user-delete-button')->assertDontSee('user-edit-name-button')
+        ->assertDontSee('create-admin-button')->assertDontSee('bulk-select');
+
+    $list = fn () => Livewire::actingAs($this->trainer)->test('pages::admin.users.index');
+
+    expect($list()->set('groupFilter', $this->foreign->id)->instance()->users->total())->toBe(0);
+
+    // Direkt gesetzte IDs verraten nichts über fremde Konten.
+    $list()->set('deletingId', $this->foreignLearner->id)->set('editingNameId', $this->foreignLearner->id)->assertDontSee('Fremde Person');
+
+    $list()->call('editName', $this->ownLearner->id)->assertForbidden();
+    $list()->call('confirmDelete', $this->ownLearner->id)->assertForbidden();
+});
 
 test('a trainer cannot create a group', function () {
     Livewire::actingAs($this->trainer)->test('pages::admin.groups.index')->set('name', 'Neu')->call('createGroup')->assertForbidden();
@@ -137,9 +187,9 @@ test('a trainer assigns and removes released paths of an assigned group', functi
     $released = LearningPath::factory()->published()->verified()->create();
     $draft = LearningPath::factory()->create();
 
-    $page = Livewire::actingAs($this->trainer)->test('pages::admin.groups.show', ['team' => $this->own]);
+    $page = Livewire::actingAs($this->trainer)->test('pages::admin.groups.paths', ['team' => $this->own]);
 
-    Livewire::actingAs($this->trainer)->test('pages::admin.groups.show', ['team' => $this->own])->call('assignPath', $draft->id)->assertNotFound();
+    Livewire::actingAs($this->trainer)->test('pages::admin.groups.paths', ['team' => $this->own])->call('assignPath', $draft->id)->assertNotFound();
     $page->call('assignPath', $released->id)->assertHasNoErrors();
     expect($this->own->learningPaths()->pluck('learning_paths.id')->all())->toBe([$released->id]);
 
@@ -150,12 +200,13 @@ test('a trainer assigns and removes released paths of an assigned group', functi
 test('withdrawing a group works at once, even in an open tab', function () {
     $pages = [
         Livewire::actingAs($this->trainer)->test('pages::admin.groups.show', ['team' => $this->own]),
+        Livewire::actingAs($this->trainer)->test('pages::admin.groups.paths', ['team' => $this->own]),
         Livewire::actingAs($this->trainer)->test('pages::admin.analytics.group', ['team' => $this->own]),
         Livewire::actingAs($this->trainer)->test('pages::admin.analytics.learner', ['team' => $this->own, 'member' => $this->ownLearner]),
     ];
 
     Livewire::actingAs(User::factory()->admin()->create())
-        ->test('pages::admin.groups.show', ['team' => $this->own])
+        ->test('pages::admin.groups.trainers', ['team' => $this->own])
         ->call('unassignTrainer', $this->trainer->id);
 
     $this->actingAs($this->trainer);
@@ -200,7 +251,7 @@ test('an admin changes the groups of a trainer afterwards', function () {
 
     expect($this->trainer->trainedTeams()->pluck('teams.id')->sort()->values()->all())->toBe([$this->foreign->id, $archived->id]);
 
-    $page = Livewire::actingAs($admin)->test('pages::admin.groups.show', ['team' => $this->own]);
+    $page = Livewire::actingAs($admin)->test('pages::admin.groups.trainers', ['team' => $this->own]);
     $page->set('trainerToAssign', $this->ownLearner->id)->call('assignTrainer')->assertHasErrors('trainerToAssign');
     $page->set('trainerToAssign', $this->trainer->id)->call('assignTrainer')->assertHasNoErrors();
 

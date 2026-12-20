@@ -32,6 +32,15 @@ class LearningPathPolicy
     }
 
     /**
+     * Die Detailseite im Adminbereich öffnen und den Pfad den eigenen Gruppen
+     * zuweisen (#83). Welche Gruppen, entscheidet `Team::managedBy()`.
+     */
+    public function assign(User $user, LearningPath $learningPath): bool
+    {
+        return $user->is_trainer && $learningPath->isVisibleToLearners();
+    }
+
+    /**
      * Determine whether the user can create models.
      */
     public function create(User $user): bool

@@ -121,17 +121,16 @@ new class extends Component {
         {{ __('Open the groups') }}
     </flux:button>
 
-    @can('admin')
     <div class="space-y-4">
         <flux:heading size="lg">{{ __('Quick access') }}</flux:heading>
 
         <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            @foreach ([
+            @foreach (array_filter([
                 ['route' => 'admin.learning-paths.index', 'icon' => 'academic-cap', 'label' => __('Learning paths')],
                 ['route' => 'admin.questions.index', 'icon' => 'question-mark-circle', 'label' => __('Questions')],
                 ['route' => 'admin.quizzes.index', 'icon' => 'clipboard-document-check', 'label' => __('Quizzes')],
                 ['route' => 'admin.users.index', 'icon' => 'users', 'label' => __('Users')],
-            ] as $shortcut)
+            ], fn (array $shortcut): bool => auth()->user()->can('admin') || in_array($shortcut['route'], ['admin.learning-paths.index', 'admin.users.index'], true)) as $shortcut)
                 <flux:card
                     :href="route($shortcut['route'])"
                     wire:navigate
@@ -145,5 +144,4 @@ new class extends Component {
             @endforeach
         </div>
     </div>
-    @endcan
 </section>
