@@ -81,13 +81,19 @@ class RecordAnswer
                 throw new QuestionNotInAttemptException;
             }
 
-            $attempt->responses()->firstOrCreate(
+            $response = $attempt->responses()->firstOrCreate(
                 ['question_id' => $question->id],
                 [
                     'selected_option_ids' => $selectedOptionIds,
                     'is_correct' => $isCorrect,
                 ],
             );
+
+            // „Zuletzt aktiv" liest `quiz_attempts.updated_at`. Nur eine neue
+            // Antwort zählt, kein wiederholtes Absenden und kein Blättern (#75).
+            if ($response->wasRecentlyCreated) {
+                $attempt->touch();
+            }
 
             return $attempt;
         });
