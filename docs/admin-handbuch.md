@@ -304,8 +304,7 @@ gib ihn nur an diese Person weiter. Ist ein Mailserver eingerichtet, bekommt sie
 zusätzlich die normale Mail zum Zurücksetzen; der Dialog sagt dir, ob eine Mail
 ging. Das bisherige Passwort gilt, bis der Link benutzt wird, und ein neuer Link
 macht den vorherigen ungültig. Mit dem neuen Passwort werden alle anderen Sitzungen
-des Kontos abgemeldet, Passkeys und Zwei-Faktor-Anmeldung bleiben. Den Knopf gibt es
-auch auf der Gruppenseite. Das geht für alle Konten, nicht für dein eigenes Konto (das Passwort
+des Kontos abgemeldet, Passkeys und Zwei-Faktor-Anmeldung bleiben. Das geht für alle Konten, nicht für dein eigenes Konto (das Passwort
 änderst du in den Einstellungen). Kommt kein Admin mehr hinein, gibt
 `php artisan lapp:password-link <E-Mail>` auf dem Server den Link aus.
 
