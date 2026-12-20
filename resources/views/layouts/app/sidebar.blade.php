@@ -17,7 +17,7 @@
                      `dashboard` würde den Admin nur weiterleiten. --}}
                 <flux:sidebar.item
                     icon="home"
-                    :href="auth()->user()->can('admin') ? route('admin.dashboard') : route('dashboard')"
+                    :href="auth()->user()->can('manage-groups') ? route('admin.dashboard') : route('dashboard')"
                     :current="request()->routeIs('dashboard') || request()->routeIs('admin.dashboard')"
                     wire:navigate
                 >
@@ -26,7 +26,7 @@
 
                 {{-- Nur für Teilnehmer_innen: der Admin wertet über die Gruppen aus
                      (Sprint-5-Entscheidung 2), nicht über eine Selbstsicht. --}}
-                @cannot('admin')
+                @cannot('manage-groups')
                     <flux:sidebar.item icon="chart-bar" :href="route('learn.progress')" :current="request()->routeIs('learn.progress')" wire:navigate>
                         {{ __('My progress') }}
                     </flux:sidebar.item>
@@ -70,11 +70,15 @@
                             {{ __('Questions') }}
                         </flux:sidebar.item>
                     </flux:sidebar.group>
+                @endcan
 
+                @can('manage-groups')
                     <flux:sidebar.group :heading="__('User management')" class="grid">
-                        <flux:sidebar.item icon="users" :href="route('admin.users.index')" :current="request()->routeIs('admin.users.*')" wire:navigate>
-                            {{ __('Users') }}
-                        </flux:sidebar.item>
+                        @can('admin')
+                            <flux:sidebar.item icon="users" :href="route('admin.users.index')" :current="request()->routeIs('admin.users.*')" wire:navigate>
+                                {{ __('Users') }}
+                            </flux:sidebar.item>
+                        @endcan
                         <flux:sidebar.item icon="user-group" :href="route('admin.groups.index')" :current="request()->routeIs('admin.groups.*')" wire:navigate>
                             {{ __('Groups') }}
                         </flux:sidebar.item>

@@ -232,9 +232,13 @@ test('the inactivity threshold error names the field in German', function () {
 test('an apprentice cannot save the inactivity threshold', function () {
     $apprentice = User::factory()->apprentice($this->group)->create();
 
-    Livewire::actingAs($apprentice)
+    $page = Livewire::actingAs(User::factory()->admin()->create())
         ->test('pages::admin.groups.show', ['team' => $this->group])
-        ->set('inactivityThresholdDays', 99)
+        ->set('inactivityThresholdDays', 99);
+
+    $this->actingAs($apprentice);
+
+    $page
         ->call('saveThreshold')
         ->assertForbidden();
 

@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -32,6 +33,7 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property Carbon|null $two_factor_confirmed_at
  * @property string|null $remember_token
  * @property bool $is_admin
+ * @property bool $is_trainer
  * @property bool $name_locked
  * @property int|null $current_team_id
  * @property Carbon|null $created_at
@@ -43,6 +45,7 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property-read Collection<int, QuizAttempt> $quizAttempts
  * @property-read Collection<int, Membership> $teamMemberships
  * @property-read Collection<int, Team> $teams
+ * @property-read Collection<int, Team> $trainedTeams
  */
 #[Fillable(['name', 'email', 'password', 'current_team_id'])]
 #[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
@@ -60,6 +63,7 @@ class User extends Authenticatable implements PasskeyUser
      */
     protected $attributes = [
         'is_admin' => false,
+        'is_trainer' => false,
         'name_locked' => false,
     ];
 
@@ -75,6 +79,7 @@ class User extends Authenticatable implements PasskeyUser
             'password' => 'hashed',
             'two_factor_confirmed_at' => 'datetime',
             'is_admin' => 'boolean',
+            'is_trainer' => 'boolean',
             'name_locked' => 'boolean',
         ];
     }
@@ -187,6 +192,24 @@ class User extends Authenticatable implements PasskeyUser
         }
 
         $query->whereHas('teams', fn (Builder $teams) => $isGroup($teams)->whereKey((int) $group));
+    }
+
+    /**
+     * Die Gruppen, die dieses Konto als Trainer_in betreut (#83).
+     *
+     * @return BelongsToMany<Team, $this>
+     */
+    public function trainedTeams(): BelongsToMany
+    {
+        return $this->belongsToMany(Team::class, 'team_trainer')->withTimestamps();
+    }
+
+    /**
+     * Betreut dieses Konto die Gruppe als Trainer_in?
+     */
+    public function trains(Team $team): bool
+    {
+        return $this->is_trainer && $this->trainedTeams()->whereKey($team->id)->exists();
     }
 
     /**

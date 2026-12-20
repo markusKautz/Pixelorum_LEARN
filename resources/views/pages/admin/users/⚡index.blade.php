@@ -2,7 +2,6 @@
 
 use App\Actions\Analytics\ComputeLastActivity;
 use App\Actions\Users\CreateAdmin;
-use App\Actions\Users\CreatePasswordResetLink;
 use App\Actions\Users\DeleteUser;
 use App\Actions\Users\DeleteUsers;
 use App\Concerns\ProfileValidationRules;
@@ -22,7 +21,6 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 use Livewire\Attributes\Computed;
-use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Livewire\WithPagination;
 
@@ -74,24 +72,6 @@ new class extends Component {
     /** Die Checkbox „Name von Teilnehmer_in änderbar“, das Gegenteil von `name_locked`. */
     public bool $nameChangeable = true;
 
-    /** Für wen der Dialog „Passwort-Link“ gerade offen ist (#57). */
-    public ?int $passwordLinkUserId = null;
-
-    /**
-     * Der erzeugte Link; leer, solange der Dialog noch um Bestätigung fragt.
-     *
-     * Er lebt nur, solange der Dialog offen ist, und wird beim Schließen
-     * geleert. Gespeichert ist er nirgends außer als Hash beim Broker.
-     */
-    #[Locked]
-    public string $passwordLinkUrl = '';
-
-    #[Locked]
-    public string $passwordLinkExpiresAt = '';
-
-    #[Locked]
-    public bool $passwordLinkMailed = false;
-
     /**
      * Anders als die Geschwister-Listen autorisiert diese Seite schon beim
      * Laden: ihr Inhalt *ist* personenbezogen (Namen und E-Mail-Adressen aller
@@ -132,7 +112,7 @@ new class extends Component {
             // Spalte sonst je Zeile nachfragt (N+1).
             ->with(['teams' => fn (BelongsToMany $teams) => $teams
                 ->where('teams.is_personal', false)
-                ->orderByPivot('created_at', 'desc')])
+                ->orderByPivot('created_at', 'desc'), 'trainedTeams'])
             ->inGroup($this->groupFilter)
             ->search($this->search)
             ->orderBy('name')
@@ -176,7 +156,7 @@ new class extends Component {
      */
     public function analyticsGroup(User $user): ?Team
     {
-        return $user->is_admin ? null : $user->teams->first();
+        return $user->is_admin || $user->is_trainer ? null : $user->teams->first();
     }
 
     /**
@@ -298,7 +278,7 @@ new class extends Component {
     public function selectableIds(): array
     {
         return $this->users->getCollection()
-            ->filter(fn (User $user) => ! $user->is_admin)
+            ->filter(fn (User $user) => ! $user->is_admin && ! $user->is_trainer)
             ->modelKeys();
     }
 
@@ -486,56 +466,6 @@ new class extends Component {
         Flux::toast(variant: 'success', text: __('Name updated.'));
     }
 
-    /**
-     * Den Dialog „Passwort-Link“ für ein Konto öffnen; erzeugt wird erst nach
-     * der Bestätigung, damit ein Fehlklick keinen gültigen Link hinterlässt.
-     */
-    public function confirmPasswordLink(int $userId): void
-    {
-        Gate::authorize('admin');
-
-        $user = User::query()->findOrFail($userId);
-
-        abort_if($user->is(Auth::user()), 403);
-
-        $this->resetPasswordLink();
-        $this->passwordLinkUserId = $user->id;
-
-        $this->modal('password-link')->show();
-    }
-
-    #[Computed]
-    public function passwordLinkUser(): ?User
-    {
-        return $this->passwordLinkUserId === null ? null : User::find($this->passwordLinkUserId);
-    }
-
-    public function createPasswordLink(CreatePasswordResetLink $createPasswordResetLink): void
-    {
-        Gate::authorize('admin');
-
-        $user = $this->passwordLinkUser;
-
-        abort_if($user === null, 404);
-
-        try {
-            $link = $createPasswordResetLink->handle($user, Auth::user());
-        } catch (\InvalidArgumentException) {
-            abort(403);
-        }
-
-        $this->passwordLinkUrl = $link['url'];
-        $this->passwordLinkExpiresAt = $link['expires_at']->format('d.m.Y H:i');
-        $this->passwordLinkMailed = $link['mailed'];
-    }
-
-    public function resetPasswordLink(): void
-    {
-        $this->reset('passwordLinkUserId', 'passwordLinkUrl', 'passwordLinkExpiresAt', 'passwordLinkMailed');
-
-        unset($this->passwordLinkUser);
-    }
-
     private function closeDeleteModal(): void
     {
         $this->deletingId = null;
@@ -556,12 +486,18 @@ new class extends Component {
     <div class="flex flex-wrap items-start justify-between gap-4">
         <div>
             <flux:heading size="xl">{{ __('Users') }}</flux:heading>
-            <flux:subheading>{{ __('Everyone with an account: apprentices and trainers.') }}</flux:subheading>
+            <flux:subheading>{{ __('Everyone with an account: apprentices, group trainers and administrators.') }}</flux:subheading>
         </div>
 
-        <flux:modal.trigger name="create-admin">
-            <flux:button icon="plus" data-test="create-admin-button">{{ __('Create administrator') }}</flux:button>
-        </flux:modal.trigger>
+        <div class="flex flex-wrap gap-2">
+            <flux:modal.trigger name="create-trainer">
+                <flux:button icon="plus" data-test="create-trainer-button">{{ __('Create group trainer') }}</flux:button>
+            </flux:modal.trigger>
+
+            <flux:modal.trigger name="create-admin">
+                <flux:button icon="plus" data-test="create-admin-button">{{ __('Create administrator') }}</flux:button>
+            </flux:modal.trigger>
+        </div>
     </div>
 
     <div class="grid gap-4 sm:grid-cols-2">
@@ -620,8 +556,8 @@ new class extends Component {
 
                 <flux:table.row :key="$user->id" data-test="user-row">
                     <flux:table.cell>
-                        {{-- Admins werden einzeln gelöscht (E5). --}}
-                        @unless ($user->is_admin)
+                        {{-- Admins und Trainer_innen werden einzeln gelöscht (E5). --}}
+                        @unless ($user->is_admin || $user->is_trainer)
                             <flux:checkbox
                                 wire:model.live="selected"
                                 value="{{ $user->id }}"
@@ -639,13 +575,13 @@ new class extends Component {
                     </flux:table.cell>
 
                     <flux:table.cell>
-                        <flux:badge size="sm" :color="$user->is_admin ? 'indigo' : 'zinc'" data-test="user-role-badge">
-                            {{ $user->is_admin ? __('Trainer') : __('Apprentice') }}
+                        <flux:badge size="sm" :color="match (true) { $user->is_admin => 'indigo', $user->is_trainer => 'sky', default => 'zinc' }" data-test="user-role-badge">
+                            {{ match (true) { $user->is_admin => __('Trainer'), $user->is_trainer => __('Group trainer'), default => __('Apprentice') } }}
                         </flux:badge>
                     </flux:table.cell>
 
                     <flux:table.cell>
-                        @forelse ($user->teams as $team)
+                        @forelse ($user->is_trainer ? $user->trainedTeams : $user->teams as $team)
                             <flux:badge size="sm" color="zinc" class="max-w-3xs" data-test="user-group-badge">
                                 <span class="truncate">{{ $team->name }}</span>
                             </flux:badge>
@@ -698,7 +634,7 @@ new class extends Component {
                                         variant="ghost"
                                         size="sm"
                                         icon="key"
-                                        wire:click="confirmPasswordLink({{ $user->id }})"
+                                        wire:click="$dispatch('open-password-link', { userId: {{ $user->id }} })"
                                         data-test="user-password-link-button"
                                     />
                                 </flux:tooltip>
@@ -761,8 +697,8 @@ new class extends Component {
 
             <flux:input wire:model="editingName" :label="__('Name')" required autocomplete="off" data-test="edit-user-name-input" />
 
-            {{-- Admins betrifft die Sperre nicht, die Checkbox versprüche etwas anderes. --}}
-            @if ($this->editingNameUser !== null && ! $this->editingNameUser->is_admin)
+            {{-- Admins und Trainer_innen betrifft die Sperre nicht, die Checkbox versprüche etwas anderes. --}}
+            @if ($this->editingNameUser !== null && ! $this->editingNameUser->is_admin && ! $this->editingNameUser->is_trainer)
                 <flux:checkbox
                     wire:model="nameChangeable"
                     :label="__('Name can be changed by the participant')"
@@ -781,49 +717,9 @@ new class extends Component {
         </form>
     </flux:modal>
 
-    <flux:modal name="password-link" class="max-w-lg" @close="resetPasswordLink" data-test="password-link-modal">
-        @if ($this->passwordLinkUser !== null)
-            <div class="space-y-6">
-                <div>
-                    <flux:heading size="lg">{{ __('Password link for :name', ['name' => $this->passwordLinkUser->name]) }}</flux:heading>
-                    <flux:subheading>{{ $this->passwordLinkUser->email }}</flux:subheading>
-                </div>
+    <livewire:pages::admin.users.password-link-modal />
 
-                @if ($passwordLinkUrl === '')
-                    <flux:text>
-                        {{ __('With this link the person chooses a new password. The current password stays valid until the link is used, and an earlier link stops working. When the new password is set, all other sessions of the account are signed out; passkeys and two-factor authentication stay.') }}
-                    </flux:text>
-
-                    <div class="flex justify-end space-x-2 rtl:space-x-reverse">
-                        <flux:modal.close>
-                            <flux:button variant="filled">{{ __('Cancel') }}</flux:button>
-                        </flux:modal.close>
-                        <flux:button variant="primary" wire:click="createPasswordLink" data-test="password-link-create">
-                            {{ __('Create link') }}
-                        </flux:button>
-                    </div>
-                @else
-                    <flux:input :value="$passwordLinkUrl" readonly copyable :label="__('Link')" data-test="password-link-url" />
-
-                    <flux:text data-test="password-link-expiry">
-                        {{ __('Valid until :date. The link is shown only now; pass it on only to this person.', ['date' => $passwordLinkExpiresAt]) }}
-                    </flux:text>
-
-                    <flux:callout icon="envelope" :variant="$passwordLinkMailed ? 'success' : 'secondary'" data-test="password-link-mail">
-                        <flux:callout.text>
-                            {{ $passwordLinkMailed ? __('The reset email was sent as well.') : __('No email was sent. Pass the link on yourself.') }}
-                        </flux:callout.text>
-                    </flux:callout>
-
-                    <div class="flex justify-end">
-                        <flux:modal.close>
-                            <flux:button variant="primary">{{ __('Done') }}</flux:button>
-                        </flux:modal.close>
-                    </div>
-                @endif
-            </div>
-        @endif
-    </flux:modal>
+    <livewire:pages::admin.users.create-trainer-modal />
 
     <flux:modal name="bulk-delete-users" class="max-w-lg" data-test="bulk-delete-modal">
         <form wire:submit="bulkDeleteUsers" class="space-y-6">

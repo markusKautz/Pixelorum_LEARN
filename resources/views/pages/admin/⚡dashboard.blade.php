@@ -4,6 +4,7 @@ use App\Actions\Analytics\GroupProgressReport;
 use App\Data\Analytics\GroupSummary;
 use App\Models\Team;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Computed;
 use Livewire\Component;
@@ -11,7 +12,7 @@ use Livewire\Component;
 new class extends Component {
     public function mount(): void
     {
-        Gate::authorize('admin');
+        Gate::authorize('manage-groups');
     }
 
     /**
@@ -28,7 +29,7 @@ new class extends Component {
     public function summaries(): Collection
     {
         return app(GroupProgressReport::class)->summarize(
-            Team::query()->groups()->active()->get()
+            Team::query()->groups()->managedBy(Auth::user())->active()->get()
         );
     }
 
@@ -120,6 +121,7 @@ new class extends Component {
         {{ __('Open the groups') }}
     </flux:button>
 
+    @can('admin')
     <div class="space-y-4">
         <flux:heading size="lg">{{ __('Quick access') }}</flux:heading>
 
@@ -143,4 +145,5 @@ new class extends Component {
             @endforeach
         </div>
     </div>
+    @endcan
 </section>

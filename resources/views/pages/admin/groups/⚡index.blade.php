@@ -7,6 +7,7 @@ use App\Rules\TeamName;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Collection as BaseCollection;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Computed;
 use Livewire\Component;
@@ -45,6 +46,7 @@ new class extends Component {
     {
         return Team::query()
             ->groups()
+            ->managedBy(Auth::user())
             ->withCount(['apprentices', 'invitations' => fn ($query) => $query->pending()])
             // Archivierte Gruppen nach unten, laufende zuerst. Die Sortierung
             // läuft über einen CASE und nicht über `orderBy('archived_at')`:
@@ -78,14 +80,16 @@ new class extends Component {
     <div class="flex items-center justify-between">
         <div>
             <flux:heading size="xl">{{ __('Groups') }}</flux:heading>
-            <flux:subheading>{{ __('All apprentice groups across the platform.') }}</flux:subheading>
+            <flux:subheading>{{ auth()->user()->can('admin') ? __('All apprentice groups across the platform.') : __('The groups assigned to you.') }}</flux:subheading>
         </div>
 
-        <flux:modal.trigger name="create-group">
-            <flux:button variant="primary" icon="plus" data-test="new-group-button">
-                {{ __('New group') }}
-            </flux:button>
-        </flux:modal.trigger>
+        @can('create', Team::class)
+            <flux:modal.trigger name="create-group">
+                <flux:button variant="primary" icon="plus" data-test="new-group-button">
+                    {{ __('New group') }}
+                </flux:button>
+            </flux:modal.trigger>
+        @endcan
     </div>
 
     <flux:table data-test="groups-table">

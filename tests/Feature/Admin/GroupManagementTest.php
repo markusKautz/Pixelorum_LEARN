@@ -231,14 +231,22 @@ test('apprentices are forbidden on all group routes and actions', function () {
         ->call('createGroup')
         ->assertForbidden();
 
-    Livewire::actingAs($apprentice)
+    $page = Livewire::actingAs(User::factory()->admin()->create())
         ->test('pages::admin.groups.show', ['team' => $group])
-        ->set('name', 'Umbenannt')
+        ->set('name', 'Umbenannt');
+
+    $this->actingAs($apprentice);
+
+    $page
         ->call('renameGroup')
         ->assertForbidden();
 
-    Livewire::actingAs($apprentice)
-        ->test('pages::admin.groups.show', ['team' => $group])
+    $page = Livewire::actingAs(User::factory()->admin()->create())
+        ->test('pages::admin.groups.show', ['team' => $group]);
+
+    $this->actingAs($apprentice);
+
+    $page
         ->call('toggleArchived')
         ->assertForbidden();
 

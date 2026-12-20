@@ -32,6 +32,7 @@ class DeleteUsers
             ->whereKey($userIds)
             ->whereKeyNot($actor->id)
             ->where('is_admin', false)
+            ->where('is_trainer', false)
             ->orderBy('name')
             ->orderBy('id')
             ->get();

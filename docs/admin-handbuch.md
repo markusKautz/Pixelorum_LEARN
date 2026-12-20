@@ -1,8 +1,8 @@
 # Admin-Handbuch
 
 Dieses Handbuch beschreibt die Arbeit im Adminbereich von LEARN. Begriffe in
-Anführungszeichen stehen so auf dem Bildschirm. Es gibt zwei Rollen: Admins und
-Teilnehmer_innen.
+Anführungszeichen stehen so auf dem Bildschirm. Es gibt drei Rollen: Admins,
+Trainer_innen und Teilnehmer_innen.
 
 ## Rollen und Gruppen
 
@@ -10,9 +10,32 @@ Teilnehmer_innen.
   Nutzer. Den ersten Admin legst du auf der Kommandozeile an:
   `php artisan lapp:make-admin`. Weitere Admins legst du unter „Nutzer“ an
   (siehe [Nutzer verwalten](#nutzer-verwalten)).
+- **Trainer_innen** betreuen die Gruppen, die ihnen ein Admin zuweist, und sehen
+  nur diese. Was sie dürfen, steht unter [Trainer_innen](#trainer_innen).
 - **Teilnehmer_innen** gehören genau einer Gruppe an. Sie sehen nur sichtbare und
   freigegebene Lernpfade, die ihrer Gruppe zugewiesen sind, und die Quizze, die
   ihrer Gruppe ausgegeben sind.
+
+### Trainer_innen
+
+In ihren Gruppen können Trainer_innen:
+
+- Mitglieder und Auswertungen ansehen
+- Teilnehmer_innen einladen, einzeln oder per Liste, Einladungen zurückziehen und
+  Aktivierungslinks herunterladen
+- Teilnehmer_innen aus der Gruppe entfernen; das Konto und der Fortschritt bleiben
+- Passwort-Links für Teilnehmer_innen erstellen
+- sichtbare und freigegebene Lernpfade zuweisen und wieder entfernen
+
+Sie löschen keine Konten, legen keine Gruppen an, ändern keine Gruppeneinstellungen
+und sehen weder die Nutzerliste noch die Inhaltsverwaltung. Von Lernpfaden sehen sie
+Titel und Beschreibung, nicht die Lektionen.
+
+Ein Trainer-Konto legst du unter „Nutzer“ mit „Trainer_in anlegen“ an: Name, E-Mail,
+Startpasswort und die Gruppen. Das geht nur mit einer Adresse, die noch kein Konto
+hat. Später änderst du die Zuweisung auf der Seite der Gruppe unter
+„Trainer_innen“; sie wirkt sofort. Eine Gruppe kann mehrere Trainer_innen haben und
+umgekehrt.
 
 ## Gruppe anlegen und Teilnehmer_innen einladen
 
@@ -86,7 +109,7 @@ Ein importierter Pfad ist immer **nicht sichtbar**, **nicht freigegeben** und
 ## Prüfen, freigeben, sichtbar schalten
 
 Teilnehmer_innen sehen einen Pfad nur, wenn er **freigegeben** und **sichtbar** ist und
-**ihrer Gruppe zugewiesen** ist. Das sind drei getrennte Schritte:
+**ihrer Gruppe zugewiesen** ist. Das sind getrennte Schritte:
 
 1. **Freigabe:** In der Detailansicht des Pfades öffnest du die Freigabeansicht. Sie
    zeigt alle Lektionen und Fragen mit ihren Quellenbelegen (Quelle und Seite,
@@ -96,7 +119,7 @@ Teilnehmer_innen sehen einen Pfad nur, wenn er **freigegeben** und **sichtbar** 
 2. **Sichtbar schalten:** „Sichtbar schalten“ in der Liste oder in der
    Detailansicht. „Unsichtbar schalten“ nimmt den Pfad für alle wieder weg.
 3. **Gruppen zuweisen:** in der Detailansicht unter „Gruppen“ (siehe
-   [Lernpfade bearbeiten](#lernpfade-bearbeiten)). Ohne Zuweisung sieht den Pfad
+   [Lernpfade bearbeiten](#lernpfade-bearbeiten)) oder auf der Seite der Gruppe. Ohne Zuweisung sieht den Pfad
    niemand, auch wenn er sichtbar ist.
 4. **Abschluss-Quiz sichtbar schalten:** Das Abschluss-Quiz hat einen eigenen
    Status. Schalte es unter „Quizze“ sichtbar, sonst sehen die Teilnehmer_innen den Pfad
@@ -273,8 +296,8 @@ gib ihn nur an diese Person weiter. Ist ein Mailserver eingerichtet, bekommt sie
 zusätzlich die normale Mail zum Zurücksetzen; der Dialog sagt dir, ob eine Mail
 ging. Das bisherige Passwort gilt, bis der Link benutzt wird, und ein neuer Link
 macht den vorherigen ungültig. Mit dem neuen Passwort werden alle anderen Sitzungen
-des Kontos abgemeldet, Passkeys und Zwei-Faktor-Anmeldung bleiben. Das geht für
-Teilnehmer_innen und andere Admins, nicht für dein eigenes Konto (das Passwort
+des Kontos abgemeldet, Passkeys und Zwei-Faktor-Anmeldung bleiben. Den Knopf gibt es
+auch auf der Gruppenseite. Das geht für alle Konten, nicht für dein eigenes Konto (das Passwort
 änderst du in den Einstellungen). Kommt kein Admin mehr hinein, gibt
 `php artisan lapp:password-link <E-Mail>` auf dem Server den Link aus.
 
@@ -283,8 +306,8 @@ das Kästchen im Tabellenkopf alle Teilnehmer_innen der aktuellen Seite, dann �
 löschen“. Der Dialog nennt bis zu zehn Namen und die Summe der erledigten Lektionen
 und Quizversuche, bestätigt wird mit der Anzahl. Die Auswahl gilt nur für die
 aktuelle Seite; Gruppe und Suche helfen beim Eingrenzen, und ein Filter- oder
-Seitenwechsel leert sie. Admins lassen sich nicht anhaken, sie löschst du
-einzeln.
+Seitenwechsel leert sie. Admins und Trainer_innen lassen sich nicht anhaken, sie
+löschst du einzeln.
 
 Mit „Administrator erstellen“ legst du einen weiteren Admin an: Name, E-Mail
 und ein Startpasswort, das du ihm mitteilst. Er meldet sich damit an und ändert es

@@ -43,7 +43,7 @@ class EnsureTeamMembership
     {
         [$user, $team] = [$request->user(), $this->team($request)];
 
-        if ($this->isApprenticeOnlyRoute($request) && $user?->can('admin')) {
+        if ($this->isApprenticeOnlyRoute($request) && $user?->can('manage-groups')) {
             return redirect()->route('admin.dashboard');
         }
 

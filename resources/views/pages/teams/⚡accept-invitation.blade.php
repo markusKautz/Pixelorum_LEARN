@@ -163,6 +163,13 @@ new #[Layout('layouts::auth')] class extends Component {
             ]);
         }
 
+        // Trainer_innen betreuen Gruppen, als Mitglied wären sie Teilnehmer_innen (#83).
+        if ($user->is_trainer) {
+            throw ValidationException::withMessages([
+                'invitation' => [__('Group trainers cannot join a group as a participant.')],
+            ]);
+        }
+
         // Teilnehmer_innen gehören genau einer Gruppe (Konzept c); nur globale
         // Admins dürfen weiteren Gruppen beitreten.
         if (! $user->is_admin && $user->teams()

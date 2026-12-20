@@ -249,13 +249,14 @@ class GroupProgressReport
 
         // Der Join ersetzt hier Team::apprentices(): die Sammelabfrage geht
         // bewusst an Eloquent vorbei (eine Abfrage für alle Gruppen), muss aber
-        // dieselbe Menge liefern — Admins in einer Gruppe zählen nicht mit.
+        // dieselbe Menge liefern — Admins und Trainer_innen in einer Gruppe zählen nicht mit.
         // `= false` statt `= 0`: PostgreSQL kennt keinen Integer-Vergleich auf
         // boolean (siehe technical-concept.md, Abschnitt „Datenbank").
         $memberships = DB::table('team_members')
             ->join('users', 'users.id', '=', 'team_members.user_id')
             ->whereIn('team_members.team_id', $teams->modelKeys())
             ->where('users.is_admin', false)
+            ->where('users.is_trainer', false)
             ->get(['team_members.team_id', 'team_members.user_id']);
 
         $memberIdsByTeam = $memberships

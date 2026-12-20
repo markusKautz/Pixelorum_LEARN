@@ -31,7 +31,7 @@ test('an admin creates a link with which the person sets a new password', functi
     $learner = User::factory()->apprentice(Team::factory()->create())->create();
 
     $component = Livewire::actingAs($admin)
-        ->test('pages::admin.users.index')
+        ->test('pages::admin.users.password-link-modal')
         ->call('confirmPasswordLink', $learner->id)
         ->assertSet('passwordLinkUrl', '')
         ->call('createPasswordLink')
@@ -50,7 +50,7 @@ test('an admin can create a link for another admin', function () {
     $otherAdmin = User::factory()->admin()->create();
 
     Livewire::actingAs($admin)
-        ->test('pages::admin.users.index')
+        ->test('pages::admin.users.password-link-modal')
         ->call('confirmPasswordLink', $otherAdmin->id)
         ->call('createPasswordLink')
         ->assertNotSet('passwordLinkUrl', '');
@@ -60,7 +60,7 @@ test('an admin cannot create a link for their own account', function () {
     $admin = User::factory()->admin()->create();
 
     Livewire::actingAs($admin)
-        ->test('pages::admin.users.index')
+        ->test('pages::admin.users.password-link-modal')
         ->call('confirmPasswordLink', $admin->id)
         ->assertForbidden();
 
@@ -72,7 +72,8 @@ test('participants cannot create links', function () {
     $learner = User::factory()->apprentice(Team::factory()->create())->create();
 
     Livewire::actingAs($learner)
-        ->test('pages::admin.users.index')
+        ->test('pages::admin.users.password-link-modal')
+        ->call('confirmPasswordLink', User::factory()->create()->id)
         ->assertForbidden();
 });
 

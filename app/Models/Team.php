@@ -118,7 +118,17 @@ class Team extends Model
      */
     public function apprentices(): BelongsToMany
     {
-        return $this->members()->where('users.is_admin', false);
+        return $this->members()->where('users.is_admin', false)->where('users.is_trainer', false);
+    }
+
+    /**
+     * Die Trainer_innen, die diese Gruppe betreuen (#83).
+     *
+     * @return BelongsToMany<User, $this>
+     */
+    public function trainers(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'team_trainer')->withTimestamps();
     }
 
     /**
@@ -193,6 +203,22 @@ class Team extends Model
     protected function active(Builder $query): void
     {
         $query->whereNull('archived_at');
+    }
+
+    /**
+     * Scope a query to the groups the user may look after: alle für Admins,
+     * die zugewiesenen für Trainer_innen, sonst keine (#83).
+     *
+     * @param  Builder<Team>  $query
+     */
+    #[Scope]
+    protected function managedBy(Builder $query, User $user): void
+    {
+        if ($user->is_admin) {
+            return;
+        }
+
+        $query->whereKey($user->is_trainer ? $user->trainedTeams()->pluck('teams.id')->all() : []);
     }
 
     /**

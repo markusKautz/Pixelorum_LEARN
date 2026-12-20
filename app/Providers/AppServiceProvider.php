@@ -55,8 +55,8 @@ class AppServiceProvider extends ServiceProvider
             $user = Auth::user();
 
             // Nur Teilnehmer_innen zahlen die Abfrage: der Admin übt nicht, seine
-            // Sidebar zeigt den Eintrag gar nicht (`@cannot('admin')`).
-            $view->with('openAssignedQuizCount', $user instanceof User && ! $user->can('admin')
+            // Sidebar zeigt den Eintrag gar nicht (`@cannot('manage-groups')`).
+            $view->with('openAssignedQuizCount', $user instanceof User && ! $user->can('manage-groups')
                 ? $user->openAssignedQuizCount()
                 : 0);
         });
@@ -92,5 +92,9 @@ class AppServiceProvider extends ServiceProvider
         Gate::before(fn (User $user, string $ability): ?bool => $user->is_admin ? true : null);
 
         Gate::define('admin', fn (User $user): bool => $user->is_admin);
+
+        // Dashboard und Gruppen des Adminbereichs betreten, auch als
+        // Trainer_in (#83). Welche Gruppe, entscheidet die TeamPolicy.
+        Gate::define('manage-groups', fn (User $user): bool => $user->is_trainer);
     }
 }
