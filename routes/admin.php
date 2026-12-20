@@ -117,7 +117,8 @@ Route::prefix('admin')
         Route::livewire('quizzes', 'pages::admin.quizzes.index')
             ->name('quizzes.index');
 
-        Route::livewire('quizzes/{quiz}', 'pages::admin.quizzes.edit')
+        Route::livewire('quizzes/{quiz}/{tab?}', 'pages::admin.quizzes.edit')
+            ->whereIn('tab', ['groups', 'settings'])
             ->name('quizzes.edit');
 
     });

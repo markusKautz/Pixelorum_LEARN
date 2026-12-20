@@ -71,7 +71,7 @@ test('an admin hands a free quiz out to a group and withdraws it again', functio
     $quiz = assignableQuiz();
 
     $component = Livewire::actingAs($this->admin)
-        ->test('pages::admin.quizzes.edit', ['quiz' => $quiz])
+        ->test('pages::admin.quizzes.edit', ['quiz' => $quiz, 'tab' => 'groups'])
         ->assertOk()
         ->assertSee('An Gruppen ausgeben')
         ->assertSee('Lehrjahr 2026')
@@ -89,10 +89,17 @@ test('the assignment section stays hidden for final and practice quizzes', funct
     $path = LearningPath::factory()->published()->verified()->assignedToAllGroups()->create();
     $final = Quiz::factory()->pathFinal($path)->published()->create();
 
-    Livewire::actingAs($this->admin)
-        ->test('pages::admin.quizzes.edit', ['quiz' => $final])
+    // Das Abschluss-Quiz bezieht seine Zielgruppe aus seinem Pfad: kein
+    // Reiter, und wer die Adresse kennt, bekommt nur den Hinweis.
+    $this->actingAs($this->admin)
+        ->get(route('admin.quizzes.edit', ['quiz' => $final]))
         ->assertOk()
-        // Das Abschluss-Quiz bezieht seine Zielgruppe aus seinem Pfad.
+        ->assertDontSee(route('admin.quizzes.edit', ['quiz' => $final, 'tab' => 'groups']));
+
+    Livewire::actingAs($this->admin)
+        ->test('pages::admin.quizzes.edit', ['quiz' => $final, 'tab' => 'groups'])
+        ->assertOk()
+        ->assertSeeHtml('data-test="quiz-groups-final-hint"')
         ->assertDontSee('An Gruppen ausgeben');
 
     Livewire::actingAs($this->admin)
@@ -110,13 +117,13 @@ test('a personal team cannot be handed a quiz', function () {
     // Persönliche Teams sind keine Gruppen — sie stehen gar nicht
     // erst zur Auswahl …
     Livewire::actingAs($this->admin)
-        ->test('pages::admin.quizzes.edit', ['quiz' => $quiz])
+        ->test('pages::admin.quizzes.edit', ['quiz' => $quiz, 'tab' => 'groups'])
         ->assertDontSee($personal->name);
 
     // … und ein untergeschobener Payload findet sie nicht (der Filter sitzt in
     // der Abfrage, nicht erst in der Ansicht).
     Livewire::actingAs($this->admin)
-        ->test('pages::admin.quizzes.edit', ['quiz' => $quiz])
+        ->test('pages::admin.quizzes.edit', ['quiz' => $quiz, 'tab' => 'groups'])
         ->call('toggleGroup', $personal->id)
         ->assertNotFound();
 
@@ -158,14 +165,14 @@ test('the builder warns when an assigned quiz is still a draft', function () {
     $quiz->teams()->attach($this->group);
 
     Livewire::actingAs($this->admin)
-        ->test('pages::admin.quizzes.edit', ['quiz' => $quiz])
+        ->test('pages::admin.quizzes.edit', ['quiz' => $quiz, 'tab' => 'groups'])
         ->assertOk()
         ->assertSee('noch nicht sichtbar');
 
     $quiz->update(['status' => PathStatus::Published]);
 
     Livewire::actingAs($this->admin)
-        ->test('pages::admin.quizzes.edit', ['quiz' => $quiz])
+        ->test('pages::admin.quizzes.edit', ['quiz' => $quiz, 'tab' => 'groups'])
         ->assertDontSee('noch nicht sichtbar');
 });
 
@@ -636,16 +643,19 @@ test('a failed handed out quiz does not move the group reading average', functio
         ->and($afterReport->quizzes[0]->averagePercent)->toBe(20);
 });
 
-test('switching to custom without saving shows a warning instead of the group list', function () {
+test('the groups tab appears only once the switch to a free quiz is saved', function () {
     $path = LearningPath::factory()->published()->verified()->assignedToAllGroups()->create();
     $quiz = Quiz::factory()->pathFinal($path)->published()->create();
+    $groupsTab = route('admin.quizzes.edit', ['quiz' => $quiz, 'tab' => 'groups']);
 
     Livewire::actingAs($this->admin)
-        ->test('pages::admin.quizzes.edit', ['quiz' => $quiz])
+        ->test('pages::admin.quizzes.edit', ['quiz' => $quiz, 'tab' => 'settings'])
         ->set('kind', QuizKind::Custom->value)
-        ->assertSee('An Gruppen ausgeben')
-        ->assertSee('Speichere zuerst die Typ-Änderung')
-        ->assertDontSeeHtml('data-test="quiz-group-row"');
+        ->assertDontSee($groupsTab)
+        ->call('saveQuiz')
+        ->assertHasNoErrors()
+        ->assertSee($groupsTab);
+
 });
 
 test('the quiz list caps the handed out groups at two badges plus a counter', function () {

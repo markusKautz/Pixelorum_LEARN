@@ -9,13 +9,12 @@ use App\Models\Question;
 use App\Models\Quiz;
 use App\Models\Team;
 use Flux\Flux;
-use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
-use Livewire\WithPagination;
 
 /*
  * Watch-Point aus dem Sprint-2-Review: alle Schreibpfade laufen über
@@ -24,9 +23,14 @@ use Livewire\WithPagination;
  * der path_final-Invariante.
  */
 new class extends Component {
-    use WithPagination;
+    /** So viele Treffer zeigt das Suchfeld „Frage hinzufügen“. */
+    private const int POOL_SHOWN = 20;
 
     public Quiz $quiz;
+
+    /** Der offene Reiter; die Route lässt nur questions, groups und settings zu. */
+    #[Locked]
+    public string $tab = 'questions';
 
     public string $title = '';
 
@@ -62,9 +66,10 @@ new class extends Component {
         }
     }
 
-    public function mount(Quiz $quiz): void
+    public function mount(Quiz $quiz, string $tab = 'questions'): void
     {
         $this->quiz = $quiz;
+        $this->tab = $tab;
         $this->title = $quiz->title;
         $this->description = $quiz->description ?? '';
         $this->kind = $quiz->kind->value;
@@ -85,7 +90,6 @@ new class extends Component {
     {
         if ($this->isPoolLocked()) {
             $this->pathFilter = $this->quiz->learning_path_id;
-            $this->resetPage('pool');
         }
     }
 
@@ -297,7 +301,7 @@ new class extends Component {
 
         $this->quiz->questions()->attach($question->id, ['position' => $position]);
 
-        unset($this->quizQuestions);
+        unset($this->quizQuestions, $this->poolQuestions);
     }
 
     public function removeQuestion(int $questionId): void
@@ -308,7 +312,7 @@ new class extends Component {
         // orderByPivot trägt die Reihenfolge, addQuestion setzt max+1.
         $this->quiz->questions()->detach($questionId);
 
-        unset($this->quizQuestions, $this->questionIdsOutsidePool);
+        unset($this->quizQuestions, $this->questionIdsOutsidePool, $this->poolQuestions);
     }
 
     public function sortQuestions(ReorderPivotToPosition $reorderPivotToPosition, int $questionId, int $position): void
@@ -342,10 +346,14 @@ new class extends Component {
     }
 
     /**
-     * @return LengthAwarePaginator<int, Question>
+     * Die Treffer im Suchfeld „Frage hinzufügen“: Pool-Fragen, die noch nicht
+     * im Quiz sind. Eine mehr als angezeigt, damit die Liste weiß, ob es
+     * weitergeht.
+     *
+     * @return Collection<int, Question>
      */
     #[Computed]
-    public function poolQuestions(): LengthAwarePaginator
+    public function poolQuestions(): Collection
     {
         // Gesperrt: der Pfad kommt vom Quiz, nicht aus dem manipulierbaren
         // Filter, und Zwischen-Checks bleiben draußen.
@@ -358,8 +366,10 @@ new class extends Component {
             ->when($isLocked, fn ($query) => $query->whereNull('lesson_id'))
             ->ofType(QuestionType::tryFrom($this->typeFilter))
             ->search($this->search)
+            ->whereNotIn('id', $this->assignedQuestionIds)
             ->latest('id')
-            ->paginate(10, pageName: 'pool');
+            ->limit(self::POOL_SHOWN + 1)
+            ->get();
     }
 
     /**
@@ -397,29 +407,14 @@ new class extends Component {
             ->all();
     }
 
-    public function updatedPathFilter(): void
-    {
-        $this->resetPage('pool');
-    }
-
-    public function updatedTypeFilter(): void
-    {
-        $this->resetPage('pool');
-    }
-
-    public function updatedSearch(): void
-    {
-        $this->resetPage('pool');
-    }
-
     public function render(): mixed
     {
         return $this->view()->title(__('Edit :name', ['name' => $this->quiz->title]));
     }
 }; ?>
 
-<section class="w-full space-y-8">
-    <div>
+<section class="w-full max-w-5xl space-y-8">
+    <div class="space-y-4">
         <flux:button
             variant="ghost"
             size="sm"
@@ -430,22 +425,20 @@ new class extends Component {
         >
             {{ __('Quizzes') }}
         </flux:button>
-    </div>
 
-    <div class="flex items-start justify-between gap-4">
-        <div>
-            <flux:heading size="xl">{{ $quiz->title }}</flux:heading>
-            <div class="mt-2 flex items-center gap-2">
-                <flux:badge size="sm" :color="$quiz->kind === QuizKind::PathFinal ? 'indigo' : 'zinc'">
-                    {{ $quiz->kind->label() }}
-                </flux:badge>
-                <flux:badge size="sm" :color="$quiz->status === PathStatus::Published ? 'green' : 'zinc'" data-test="quiz-status-badge">
-                    {{ $quiz->status->label() }}
-                </flux:badge>
+        <div class="flex flex-wrap items-start justify-between gap-4">
+            <div>
+                <flux:heading size="xl">{{ $quiz->title }}</flux:heading>
+                <div class="mt-2 flex flex-wrap items-center gap-2">
+                    <flux:badge size="sm" :color="$quiz->kind === QuizKind::PathFinal ? 'indigo' : 'zinc'">
+                        {{ $quiz->kind->label() }}@if ($quiz->kind === QuizKind::PathFinal && $quiz->learningPath) · {{ $quiz->learningPath->title }}@endif
+                    </flux:badge>
+                    <flux:badge size="sm" :color="$quiz->status === PathStatus::Published ? 'green' : 'zinc'" data-test="quiz-status-badge">
+                        {{ $quiz->status->label() }}
+                    </flux:badge>
+                </div>
             </div>
-        </div>
 
-        <div class="flex items-center gap-2">
             @if ($quiz->status === PathStatus::Published)
                 <flux:button variant="outline" icon="eye-slash" wire:click="unpublish" data-test="quiz-unpublish-button">
                     {{ __('Unpublish') }}
@@ -455,271 +448,262 @@ new class extends Component {
                     {{ __('Publish') }}
                 </flux:button>
             @endif
+        </div>
 
-            <flux:modal.trigger name="delete-quiz">
-                <flux:tooltip :content="__('Delete quiz')">
-                    <flux:button variant="ghost" icon="trash" data-test="quiz-delete-button" />
-                </flux:tooltip>
-            </flux:modal.trigger>
+        {{-- Dieselben Reiter wie bei Gruppen und Auswertung: jeder hat seine
+             eigene Adresse. „Gruppen“ gibt es nur für freie Quizze, das
+             Abschluss-Quiz erbt seine Zielgruppe vom Pfad. --}}
+        <div class="overflow-x-auto border-b border-zinc-200 dark:border-zinc-700">
+            <flux:navbar aria-label="{{ __('Quiz') }}" data-test="quiz-tabs">
+                <flux:navbar.item icon="question-mark-circle" :href="route('admin.quizzes.edit', ['quiz' => $quiz])" :current="$tab === 'questions'" :badge="$this->quizQuestions->count()" wire:navigate>{{ __('Questions') }}</flux:navbar.item>
+                @if ($quiz->kind === QuizKind::Custom)
+                    <flux:navbar.item icon="user-group" :href="route('admin.quizzes.edit', ['quiz' => $quiz, 'tab' => 'groups'])" :current="$tab === 'groups'" :badge="count($this->assignedTeamIds)" wire:navigate>{{ __('Groups') }}</flux:navbar.item>
+                @endif
+                <flux:navbar.item icon="cog-6-tooth" :href="route('admin.quizzes.edit', ['quiz' => $quiz, 'tab' => 'settings'])" :current="$tab === 'settings'" wire:navigate>{{ __('Settings') }}</flux:navbar.item>
+            </flux:navbar>
         </div>
     </div>
 
-    <div class="grid gap-8 lg:grid-cols-2">
-        {{-- Links: Fragen-Pool --}}
-        <div class="space-y-4">
-            <div>
-                <flux:heading size="lg">{{ __('Question pool') }}</flux:heading>
-                <flux:subheading>
-                    @if ($this->isPoolLocked())
-                        {{ __('A final quiz only takes pool questions of its own path. Check questions of the lessons stay out.') }}
-                    @else
-                        {{ __('Search the pool and add questions to the quiz.') }}
-                    @endif
-                </flux:subheading>
-            </div>
+    @if ($tab === 'groups')
+        @if ($quiz->kind === QuizKind::Custom)
+            <div class="space-y-3" data-test="quiz-groups-section">
+                <div>
+                    <flux:heading size="lg">{{ __('Hand out to groups') }}</flux:heading>
+                    <flux:subheading>
+                        {{ __('Only apprentices in a group you pick here can see this quiz. Publishing alone does not hand it out.') }}
+                    </flux:subheading>
+                </div>
 
-            <div class="grid gap-3 sm:grid-cols-3">
-                <flux:select wire:model.live="pathFilter" :label="__('Learning path')" :disabled="$this->isPoolLocked()" data-test="pool-filter-path">
-                    <flux:select.option value="">{{ __('All paths') }}</flux:select.option>
-                    @foreach ($this->paths as $path)
-                        <flux:select.option value="{{ $path->id }}">{{ $path->title }}</flux:select.option>
-                    @endforeach
-                </flux:select>
+                @forelse ($this->assignableTeams as $team)
+                    @php($isAssigned = in_array($team->id, $this->assignedTeamIds, true))
 
-                <flux:select wire:model.live="typeFilter" :label="__('Type')" data-test="pool-filter-type">
-                    <flux:select.option value="">{{ __('All types') }}</flux:select.option>
-                    @foreach (QuestionType::cases() as $type)
-                        <flux:select.option value="{{ $type->value }}">{{ $type->label() }}</flux:select.option>
-                    @endforeach
-                </flux:select>
-
-                <flux:input
-                    wire:model.live.debounce.300ms="search"
-                    :label="__('Search')"
-                    icon="magnifying-glass"
-                    data-test="pool-filter-search"
-                />
-            </div>
-
-            <div class="space-y-2">
-                @forelse ($this->poolQuestions as $question)
-                    @php $assigned = in_array($question->id, $this->assignedQuestionIds, true); @endphp
                     <div
-                        wire:key="pool-question-{{ $question->id }}"
-                        class="flex items-center gap-3 rounded-lg border border-zinc-200 p-3 dark:border-zinc-700 {{ $assigned ? 'opacity-50' : '' }}"
-                        data-test="pool-question-row"
+                        wire:key="assign-team-{{ $team->id }}"
+                        class="flex items-center gap-3 rounded-lg border border-zinc-200 p-3 dark:border-zinc-700"
+                        data-test="quiz-group-row"
                     >
                         <div class="min-w-0 flex-1">
-                            <p class="truncate font-medium">{{ $question->prompt }}</p>
+                            <p class="truncate font-medium">{{ $team->name }}</p>
                             <div class="mt-1 flex flex-wrap items-center gap-1">
-                                <flux:badge size="sm" color="zinc">{{ $question->type->label() }}</flux:badge>
-                                @if ($question->learningPath)
-                                    <flux:badge size="sm" color="zinc">{{ $question->learningPath->title }}</flux:badge>
+                                <flux:badge size="sm" color="zinc">
+                                    {{ trans_choice('{1} :count apprentice|[2,*] :count apprentices', $team->apprentices_count, ['count' => $team->apprentices_count]) }}
+                                </flux:badge>
+                                @if ($isAssigned)
+                                    <flux:badge size="sm" color="green" icon="check">{{ __('Handed out') }}</flux:badge>
                                 @endif
                             </div>
                         </div>
 
-                        <flux:tooltip :content="$assigned ? __('Already in the quiz') : __('Add to quiz')">
-                            <div>
-                                <flux:button
-                                    variant="ghost"
-                                    size="sm"
-                                    icon="plus"
-                                    wire:click="addQuestion({{ $question->id }})"
-                                    :disabled="$assigned"
-                                    data-test="pool-question-add"
-                                />
+                        <flux:button
+                            :variant="$isAssigned ? 'ghost' : 'filled'"
+                            size="sm"
+                            :icon="$isAssigned ? 'x-mark' : 'paper-airplane'"
+                            wire:click="toggleGroup({{ $team->id }})"
+                            data-test="quiz-group-toggle"
+                        >
+                            {{ $isAssigned ? __('Withdraw') : __('Hand out') }}
+                        </flux:button>
+                    </div>
+                @empty
+                    <flux:text class="py-4 text-center text-zinc-500 dark:text-zinc-400" data-test="quiz-groups-empty-state">
+                        {{ __('No groups yet.') }}
+                    </flux:text>
+                @endforelse
+
+                @if ($quiz->status !== PathStatus::Published && $this->assignedTeamIds !== [])
+                    {{-- Beide Stufen sind nötig: zugewiesen, aber Entwurf =
+                         immer noch unsichtbar. Ohne den Hinweis sucht der
+                         Admin den Fehler bei der Zuweisung. --}}
+                    <flux:callout color="amber" icon="exclamation-triangle" data-test="quiz-unpublished-hint">
+                        <flux:callout.text>
+                            {{ __('This quiz is still a draft. Apprentices will only see it once it is published.') }}
+                        </flux:callout.text>
+                    </flux:callout>
+                @endif
+            </div>
+        @else
+            <flux:callout icon="information-circle" data-test="quiz-groups-final-hint">
+                <flux:callout.text>{{ __('A final quiz is seen by every group its learning path is assigned to.') }}</flux:callout.text>
+            </flux:callout>
+        @endif
+    @elseif ($tab === 'settings')
+        <form wire:submit="saveQuiz" class="max-w-2xl space-y-4">
+            <flux:input wire:model="title" :label="__('Title')" required data-test="quiz-title-input" />
+
+            <flux:textarea wire:model="description" :label="__('Description')" rows="2" data-test="quiz-description-input" />
+
+            <div class="grid gap-4 sm:grid-cols-3">
+                <flux:select wire:model.live="kind" :label="__('Kind')" data-test="quiz-kind-select">
+                    @foreach (QuizKind::editorialCases() as $quizKind)
+                        <flux:select.option value="{{ $quizKind->value }}">{{ $quizKind->label() }}</flux:select.option>
+                    @endforeach
+                </flux:select>
+
+                @if ($kind === QuizKind::PathFinal->value)
+                    <flux:select wire:model="quizPathId" :label="__('Learning path')" data-test="quiz-path-select">
+                        <flux:select.option value="">{{ __('No path') }}</flux:select.option>
+                        @foreach ($this->paths as $path)
+                            @php($isOccupied = in_array($path->id, $this->occupiedPathIds, true))
+                            <flux:select.option value="{{ $path->id }}" :disabled="$isOccupied">
+                                {{ $path->title }}@if ($isOccupied) ({{ __('already has a final quiz') }})@endif
+                            </flux:select.option>
+                        @endforeach
+                    </flux:select>
+                @endif
+
+                <flux:input
+                    wire:model="pass_threshold"
+                    type="number"
+                    min="1"
+                    max="100"
+                    :label="__('Pass threshold (%)')"
+                    required
+                    data-test="quiz-threshold-input"
+                />
+            </div>
+
+            <flux:switch
+                wire:model="shuffleQuestions"
+                :label="__('Shuffle questions')"
+                :description="__('Each attempt shows the questions in a different order. That makes memorising answers by position harder. The order stays fixed within a running attempt.')"
+                data-test="quiz-shuffle-switch"
+            />
+
+            <flux:button variant="primary" icon="save" type="submit" data-test="quiz-save-button">{{ __('Save') }}</flux:button>
+        </form>
+
+        <flux:separator />
+
+        <div class="flex flex-wrap items-center justify-between gap-4">
+            <div>
+                <flux:heading size="lg">{{ __('Delete quiz') }}</flux:heading>
+                <flux:subheading>{{ __('Deleting cannot be undone. Attempts by apprentices are deleted as well.') }}</flux:subheading>
+            </div>
+
+            <flux:modal.trigger name="delete-quiz">
+                <flux:button variant="danger" icon="trash" data-test="quiz-delete-button">{{ __('Delete quiz') }}</flux:button>
+            </flux:modal.trigger>
+        </div>
+    @else
+    <div class="space-y-3">
+        <div>
+            <flux:heading size="lg">{{ __('Add questions') }}</flux:heading>
+            <flux:subheading>
+                @if ($this->isPoolLocked())
+                    {{ __('A final quiz only takes pool questions of its own path. Check questions of the lessons stay out.') }}
+                @else
+                    {{ __('Search the pool and add questions to the quiz.') }}
+                @endif
+            </flux:subheading>
+        </div>
+
+        <div class="grid gap-3 sm:grid-cols-4">
+            <flux:select wire:model.live="pathFilter" :label="__('Learning path')" :disabled="$this->isPoolLocked()" data-test="pool-filter-path">
+                <flux:select.option value="">{{ __('All paths') }}</flux:select.option>
+                @foreach ($this->paths as $path)
+                    <flux:select.option value="{{ $path->id }}">{{ $path->title }}</flux:select.option>
+                @endforeach
+            </flux:select>
+
+            <flux:select wire:model.live="typeFilter" :label="__('Type')" data-test="pool-filter-type">
+                <flux:select.option value="">{{ __('All types') }}</flux:select.option>
+                @foreach (QuestionType::cases() as $type)
+                    <flux:select.option value="{{ $type->value }}">{{ $type->label() }}</flux:select.option>
+                @endforeach
+            </flux:select>
+
+            <x-admin.search-picker
+                class="sm:col-span-2"
+                model="search"
+                :label="__('Question')"
+                :placeholder="__('Search questions …')"
+                :list-label="__('Question pool')"
+                list-id="pool-options"
+                data-test="pool-picker"
+            >
+                @forelse ($this->poolQuestions->take(self::POOL_SHOWN) as $question)
+                    <x-admin.search-picker.option
+                        id="pool-option-{{ $question->id }}"
+                        wire:key="pool-question-{{ $question->id }}"
+                        wire:click="addQuestion({{ $question->id }})"
+                        data-test="pool-question-add"
+                    >
+                        <span class="block truncate font-medium">{{ $question->prompt }}</span>
+                        <span class="block truncate text-xs text-zinc-500 dark:text-zinc-400">
+                            {{ $question->type->label() }}@if ($question->learningPath) · {{ $question->learningPath->title }}@endif
+                        </span>
+                    </x-admin.search-picker.option>
+                @empty
+                    <flux:text class="px-3 py-2 text-sm">{{ __('No questions found.') }}</flux:text>
+                @endforelse
+
+                @if ($this->poolQuestions->count() > self::POOL_SHOWN)
+                    <flux:text class="px-3 py-2 text-sm">{{ __('There are more. Type to narrow down the list.') }}</flux:text>
+                @endif
+            </x-admin.search-picker>
+        </div>
+    </div>
+
+        <div class="space-y-3">
+            <div>
+                <flux:heading size="lg">
+                    {{ __('Quiz questions (:count)', ['count' => $this->quizQuestions->count()]) }}
+                </flux:heading>
+                <flux:subheading>{{ __('Drag to change the order apprentices will see.') }}</flux:subheading>
+            </div>
+
+            @if ($this->questionIdsOutsidePool !== [])
+                {{-- Altbestand vor DEV-15: solche Fragen fehlen im Export
+                     und blockieren einen Pfadwechsel des Quiz. --}}
+                <flux:callout variant="warning" icon="exclamation-triangle" data-test="quiz-outside-pool-hint">
+                    <flux:callout.text>
+                        {{ __('Some questions are not pool questions of this path. A final quiz should only contain those, the others are missing from the export. Remove the marked questions.') }}
+                    </flux:callout.text>
+                </flux:callout>
+            @endif
+
+            <div class="space-y-2" wire:sort="sortQuestions">
+                @forelse ($this->quizQuestions as $question)
+                    <div
+                        wire:key="quiz-question-{{ $question->id }}"
+                        wire:sort:item="{{ $question->id }}"
+                        class="flex items-center gap-3 rounded-lg border border-zinc-200 bg-white p-3 dark:border-zinc-700 dark:bg-zinc-900"
+                        data-test="quiz-question-row"
+                    >
+                        <div wire:sort:handle class="cursor-grab">
+                            <flux:icon name="bars-3" variant="mini" class="text-zinc-400" />
+                        </div>
+
+                        <div class="min-w-0 flex-1">
+                            <p class="truncate font-medium">{{ $question->prompt }}</p>
+                            <div class="mt-1 flex flex-wrap items-center gap-1">
+                                <flux:badge size="sm" color="zinc">{{ $question->type->label() }}</flux:badge>
+                                @if (in_array($question->id, $this->questionIdsOutsidePool, true))
+                                    <flux:badge size="sm" color="amber" data-test="quiz-question-outside-pool">{{ __('Not in the pool of this path') }}</flux:badge>
+                                @endif
                             </div>
+                        </div>
+
+                        <flux:tooltip :content="__('Remove from quiz')">
+                            <flux:button
+                                variant="ghost"
+                                size="sm"
+                                icon="x-mark"
+                                wire:click="removeQuestion({{ $question->id }})"
+                                data-test="quiz-question-remove"
+                            />
                         </flux:tooltip>
                     </div>
                 @empty
                     <flux:text class="py-4 text-center text-zinc-500 dark:text-zinc-400">
-                        {{ __('No questions found.') }}
+                        {{ __('No questions in this quiz yet. Add some with the search above.') }}
                     </flux:text>
                 @endforelse
             </div>
-
-            <flux:pagination :paginator="$this->poolQuestions" />
-        </div>
-
-        {{-- Rechts: das Quiz --}}
-        <div class="space-y-6">
-            <form wire:submit="saveQuiz" class="space-y-4 rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-900">
-                <flux:input wire:model="title" :label="__('Title')" required data-test="quiz-title-input" />
-
-                <flux:textarea wire:model="description" :label="__('Description')" rows="2" data-test="quiz-description-input" />
-
-                <div class="grid gap-4 sm:grid-cols-3">
-                    <flux:select wire:model.live="kind" :label="__('Kind')" data-test="quiz-kind-select">
-                        @foreach (QuizKind::editorialCases() as $quizKind)
-                            <flux:select.option value="{{ $quizKind->value }}">{{ $quizKind->label() }}</flux:select.option>
-                        @endforeach
-                    </flux:select>
-
-                    @if ($kind === QuizKind::PathFinal->value)
-                        <flux:select wire:model="quizPathId" :label="__('Learning path')" data-test="quiz-path-select">
-                            <flux:select.option value="">{{ __('No path') }}</flux:select.option>
-                            @foreach ($this->paths as $path)
-                                @php($isOccupied = in_array($path->id, $this->occupiedPathIds, true))
-                                <flux:select.option value="{{ $path->id }}" :disabled="$isOccupied">
-                                    {{ $path->title }}@if ($isOccupied) ({{ __('already has a final quiz') }})@endif
-                                </flux:select.option>
-                            @endforeach
-                        </flux:select>
-                    @endif
-
-                    <flux:input
-                        wire:model="pass_threshold"
-                        type="number"
-                        min="1"
-                        max="100"
-                        :label="__('Pass threshold (%)')"
-                        required
-                        data-test="quiz-threshold-input"
-                    />
-                </div>
-
-                <flux:switch
-                    wire:model="shuffleQuestions"
-                    :label="__('Shuffle questions')"
-                    :description="__('Each attempt shows the questions in a different order. That makes memorising answers by position harder. The order stays fixed within a running attempt.')"
-                    data-test="quiz-shuffle-switch"
-                />
-
-                <flux:button variant="primary" icon="save" type="submit" data-test="quiz-save-button">{{ __('Save') }}</flux:button>
-            </form>
-
-            {{-- Ausgabe an Gruppen (Sprint 5.6) — nur freie Quizze: das
-                 Abschluss-Quiz erbt seine Zielgruppe vom Pfad. --}}
-            @if ($kind === QuizKind::Custom->value)
-                <div class="space-y-3" data-test="quiz-groups-section">
-                    <div>
-                        <flux:heading size="lg">{{ __('Hand out to groups') }}</flux:heading>
-                        <flux:subheading>
-                            {{ __('Only apprentices in a group you pick here can see this quiz. Publishing alone does not hand it out.') }}
-                        </flux:subheading>
-                    </div>
-
-                    @if ($quiz->kind !== QuizKind::Custom)
-                        {{-- Der Formular-State zeigt den Typ-Wechsel sofort, aber
-                             die Gruppenzuweisung darf erst nach dem Speichern
-                             erfolgen — sonst schlägt der Guard in toggleGroup()
-                             mit 403 zu. --}}
-                        <flux:callout color="amber" icon="exclamation-triangle" data-test="quiz-groups-unsaved-hint">
-                            <flux:callout.text>
-                                {{ __('Save the type change first. Then you can hand this quiz out to groups.') }}
-                            </flux:callout.text>
-                        </flux:callout>
-                    @else
-                        @forelse ($this->assignableTeams as $team)
-                            @php($isAssigned = in_array($team->id, $this->assignedTeamIds, true))
-
-                            <div
-                                wire:key="assign-team-{{ $team->id }}"
-                                class="flex items-center gap-3 rounded-lg border border-zinc-200 p-3 dark:border-zinc-700"
-                                data-test="quiz-group-row"
-                            >
-                                <div class="min-w-0 flex-1">
-                                    <p class="truncate font-medium">{{ $team->name }}</p>
-                                    <div class="mt-1 flex flex-wrap items-center gap-1">
-                                        <flux:badge size="sm" color="zinc">
-                                            {{ trans_choice('{1} :count apprentice|[2,*] :count apprentices', $team->apprentices_count, ['count' => $team->apprentices_count]) }}
-                                        </flux:badge>
-                                        @if ($isAssigned)
-                                            <flux:badge size="sm" color="green" icon="check">{{ __('Handed out') }}</flux:badge>
-                                        @endif
-                                    </div>
-                                </div>
-
-                                <flux:button
-                                    :variant="$isAssigned ? 'ghost' : 'filled'"
-                                    size="sm"
-                                    :icon="$isAssigned ? 'x-mark' : 'paper-airplane'"
-                                    wire:click="toggleGroup({{ $team->id }})"
-                                    data-test="quiz-group-toggle"
-                                >
-                                    {{ $isAssigned ? __('Withdraw') : __('Hand out') }}
-                                </flux:button>
-                            </div>
-                        @empty
-                            <flux:text class="py-4 text-center text-zinc-500 dark:text-zinc-400" data-test="quiz-groups-empty-state">
-                                {{ __('No groups yet.') }}
-                            </flux:text>
-                        @endforelse
-
-                        @if ($quiz->status !== PathStatus::Published && $this->assignedTeamIds !== [])
-                            {{-- Beide Stufen sind nötig: zugewiesen, aber Entwurf =
-                                 immer noch unsichtbar. Ohne den Hinweis sucht der
-                                 Admin den Fehler bei der Zuweisung. --}}
-                            <flux:callout color="amber" icon="exclamation-triangle" data-test="quiz-unpublished-hint">
-                                <flux:callout.text>
-                                    {{ __('This quiz is still a draft. Apprentices will only see it once it is published.') }}
-                                </flux:callout.text>
-                            </flux:callout>
-                        @endif
-                    @endif
-                </div>
-            @endif
-
-            <div class="space-y-3">
-                <div>
-                    <flux:heading size="lg">
-                        {{ __('Quiz questions (:count)', ['count' => $this->quizQuestions->count()]) }}
-                    </flux:heading>
-                    <flux:subheading>{{ __('Drag to change the order apprentices will see.') }}</flux:subheading>
-                </div>
-
-                @if ($this->questionIdsOutsidePool !== [])
-                    {{-- Altbestand vor DEV-15: solche Fragen fehlen im Export
-                         und blockieren einen Pfadwechsel des Quiz. --}}
-                    <flux:callout variant="warning" icon="exclamation-triangle" data-test="quiz-outside-pool-hint">
-                        <flux:callout.text>
-                            {{ __('Some questions are not pool questions of this path. A final quiz should only contain those, the others are missing from the export. Remove the marked questions.') }}
-                        </flux:callout.text>
-                    </flux:callout>
-                @endif
-
-                <div class="space-y-2" wire:sort="sortQuestions">
-                    @forelse ($this->quizQuestions as $question)
-                        <div
-                            wire:key="quiz-question-{{ $question->id }}"
-                            wire:sort:item="{{ $question->id }}"
-                            class="flex items-center gap-3 rounded-lg border border-zinc-200 bg-white p-3 dark:border-zinc-700 dark:bg-zinc-900"
-                            data-test="quiz-question-row"
-                        >
-                            <div wire:sort:handle class="cursor-grab">
-                                <flux:icon name="bars-3" variant="mini" class="text-zinc-400" />
-                            </div>
-
-                            <div class="min-w-0 flex-1">
-                                <p class="truncate font-medium">{{ $question->prompt }}</p>
-                                <div class="mt-1 flex flex-wrap items-center gap-1">
-                                    <flux:badge size="sm" color="zinc">{{ $question->type->label() }}</flux:badge>
-                                    @if (in_array($question->id, $this->questionIdsOutsidePool, true))
-                                        <flux:badge size="sm" color="amber" data-test="quiz-question-outside-pool">{{ __('Not in the pool of this path') }}</flux:badge>
-                                    @endif
-                                </div>
-                            </div>
-
-                            <flux:tooltip :content="__('Remove from quiz')">
-                                <flux:button
-                                    variant="ghost"
-                                    size="sm"
-                                    icon="x-mark"
-                                    wire:click="removeQuestion({{ $question->id }})"
-                                    data-test="quiz-question-remove"
-                                />
-                            </flux:tooltip>
-                        </div>
-                    @empty
-                        <flux:text class="py-4 text-center text-zinc-500 dark:text-zinc-400">
-                            {{ __('No questions in this quiz yet. Add some from the pool on the left.') }}
-                        </flux:text>
-                    @endforelse
-                </div>
-            </div>
         </div>
     </div>
+        </div>
+    @endif
 
     <flux:modal name="delete-quiz" focusable class="max-w-lg">
         <form wire:submit="deleteQuiz" class="space-y-6">
