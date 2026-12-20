@@ -109,7 +109,7 @@ new class extends Component {
             $storeImages->discard($writtenImages);
             $this->preview = $exception->plan->toArray();
             $this->confirmRemovals = false;
-            $this->addError('file', __('The learning path changed since the preview. Please check the new preview.'));
+            $this->addError('file', __('The learning path or the file changed since the preview. Please check the new preview.'));
 
             return;
         } catch (LockTimeoutException) {

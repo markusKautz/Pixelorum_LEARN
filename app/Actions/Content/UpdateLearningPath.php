@@ -21,6 +21,7 @@ use App\Models\User;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -120,6 +121,9 @@ class UpdateLearningPath
     {
         return Cache::lock("learning-path-update:{$path->id}", 10)->block(5, fn (): LearningPath => DB::transaction(
             function () use ($path, $daten, $admin, $fingerprint, $confirmRemovals): LearningPath {
+                // Der Pfad kann bearbeitet worden sein, während der Riegel besetzt war.
+                $path->refresh();
+
                 $this->assertFileBelongsTo($path, $daten);
 
                 $plan = $this->compare($path, $daten);
@@ -286,7 +290,46 @@ class UpdateLearningPath
             reports: $this->reportLabels,
             skippedReports: $this->skippedReports,
             removesData: $removesData,
+            basis: $this->basis($path, $daten),
         );
+    }
+
+    /**
+     * Woran die Vorschau hängt: der Inhalt der Datei und der Stand des Pfades (#64).
+     *
+     * Ohne Zeitstempel und IDs, nur mit den Feldern, die eine Aktualisierung
+     * überschreibt: Ein Speichern ohne Änderung soll keine neue Vorschau
+     * erzwingen, jede inhaltliche Bearbeitung schon.
+     *
+     * @param  array<string, mixed>  $daten
+     */
+    protected function basis(LearningPath $path, array $daten): string
+    {
+        $fields = [
+            'lessons' => ['title', 'source_reference', 'position'],
+            'blocks' => ['lesson_id', 'type', 'content', 'position'],
+            'questions' => ['lesson_id', 'type', 'prompt', 'explanation', 'source_reference', 'position'],
+            'options' => ['question_id', 'label', 'is_correct', 'position'],
+            'reports' => ['lesson_block_id', 'question_id', 'status', 'resolution_note'],
+        ];
+
+        $state = ['path' => Arr::only($path->getAttributes(), self::PATH_FIELDS)];
+
+        foreach ($fields as $kind => $names) {
+            $state[$kind] = $this->state[$kind]
+                ->toBase()
+                ->map(fn (Model $model): array => Arr::only($model->getAttributes(), $names))
+                ->sortKeys()
+                ->all();
+        }
+
+        $quiz = $this->state['quiz'];
+        $state['quiz'] = $quiz === null ? null : [
+            Arr::only($quiz->getAttributes(), ['title', 'description', 'pass_threshold']),
+            $quiz->questions->pluck('content_key')->all(),
+        ];
+
+        return hash('sha256', json_encode([$daten, $state], JSON_THROW_ON_ERROR));
     }
 
     /**
