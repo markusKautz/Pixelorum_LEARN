@@ -32,8 +32,9 @@ class SendInvitationNotification
         } catch (Throwable $exception) {
             Log::warning('Einladungsmail konnte nicht zugestellt werden.', [
                 'invitation_id' => $invitation->id,
-                'email' => $invitation->email,
-                'exception' => $exception->getMessage(),
+                // Nicht den Fehlertext: Er kann die Adresse enthalten (#76).
+                'exception' => $exception::class,
+                'code' => $exception->getCode(),
             ]);
 
             return false;
