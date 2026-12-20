@@ -881,5 +881,11 @@
     "Assign a learning path": "Lernpfad zuweisen",
     "Please choose": "Bitte wählen",
     "They look after this group: invite, remove, password links, progress and learning paths.": "Sie betreuen diese Gruppe: einladen, entfernen, Passwort-Links, Fortschritt und Lernpfade.",
-    "No group trainers yet. You create them under Users.": "Noch keine Trainer_innen. Du legst sie unter „Nutzer“ an."
+    "No group trainers yet. You create them under Users.": "Noch keine Trainer_innen. Du legst sie unter „Nutzer“ an.",
+    "Assign groups": "Gruppen zuweisen",
+    "Assign a group trainer": "Trainer_in zuweisen",
+    "Please choose a group trainer.": "Bitte wähle eine Trainer_in.",
+    "Groups of :name": "Gruppen von :name",
+    "Changes apply at once.": "Änderungen wirken sofort.",
+    "Remove :name": ":name entfernen"
 }

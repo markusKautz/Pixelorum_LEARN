@@ -61,7 +61,7 @@ test('a trainer cannot change, create or delete the group or its trainers', func
         ->call($action, ...$arguments)
         ->assertForbidden();
 })->with([
-    ['renameGroup'], ['saveThreshold'], ['toggleArchived'], ['confirmDeleteGroup'], ['deleteGroup'], ['toggleTrainer', [1]],
+    ['renameGroup'], ['saveThreshold'], ['toggleArchived'], ['confirmDeleteGroup'], ['deleteGroup'], ['assignTrainer'], ['unassignTrainer', [1]],
 ]);
 
 test('a trainer cannot create a group', function () {
@@ -156,7 +156,7 @@ test('withdrawing a group works at once, even in an open tab', function () {
 
     Livewire::actingAs(User::factory()->admin()->create())
         ->test('pages::admin.groups.show', ['team' => $this->own])
-        ->call('toggleTrainer', $this->trainer->id);
+        ->call('unassignTrainer', $this->trainer->id);
 
     $this->actingAs($this->trainer);
 
@@ -182,6 +182,31 @@ test('an admin creates a trainer with groups', function () {
         ->and($created->trainedTeams->modelKeys())->toBe([$this->own->id]);
 
     Livewire::actingAs($this->trainer)->test('pages::admin.users.create-trainer-modal')->call('createTrainer')->assertForbidden();
+});
+
+test('an admin changes the groups of a trainer afterwards', function () {
+    $admin = User::factory()->admin()->create();
+    $archived = Team::factory()->archived()->create();
+    $this->trainer->trainedTeams()->attach($archived);
+
+    Livewire::actingAs($admin)
+        ->test('pages::admin.users.trainer-groups-modal')
+        ->call('edit', $this->trainer->id)
+        ->assertSet('groupIds', fn (array $ids): bool => collect($ids)->sort()->values()->all() === collect([$this->own->id, $archived->id])->map(strval(...))->sort()->values()->all())
+        ->set('groupIds', [(string) $this->foreign->id, (string) $archived->id])
+        ->call('save')
+        ->assertHasNoErrors()
+        ->assertDispatched('trainer-groups-updated');
+
+    expect($this->trainer->trainedTeams()->pluck('teams.id')->sort()->values()->all())->toBe([$this->foreign->id, $archived->id]);
+
+    $page = Livewire::actingAs($admin)->test('pages::admin.groups.show', ['team' => $this->own]);
+    $page->set('trainerToAssign', $this->ownLearner->id)->call('assignTrainer')->assertHasErrors('trainerToAssign');
+    $page->set('trainerToAssign', $this->trainer->id)->call('assignTrainer')->assertHasNoErrors();
+
+    expect($this->trainer->trains($this->own))->toBeTrue();
+
+    Livewire::actingAs($this->trainer)->test('pages::admin.users.trainer-groups-modal')->call('edit', $this->trainer->id)->assertForbidden();
 });
 
 test('trainers are no participants: no join, no bulk deletion', function () {
