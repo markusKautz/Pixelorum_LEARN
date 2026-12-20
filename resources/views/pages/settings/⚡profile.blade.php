@@ -4,6 +4,8 @@ use App\Concerns\ProfileValidationRules;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Flux\Flux;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -45,13 +47,22 @@ new class extends Component {
 
         $validated = $this->validate($this->profileRules($user->id));
 
-        $user->fill($validated);
+        DB::transaction(function () use ($user, $validated): void {
+            // Ein offener Reset-Token hängt an der Adresse, nicht am Konto, und
+            // gälte sonst für das nächste Konto mit ihr (wie in DeleteUser, #66).
+            // Vor dem Befüllen: Der Broker liest die Adresse vom Model.
+            if ($validated['email'] !== Str::lower($user->email)) {
+                Password::deleteToken($user);
+            }
 
-        if ($user->isDirty('email')) {
-            $user->email_verified_at = null;
-        }
+            $user->fill($validated);
 
-        $user->save();
+            if ($user->isDirty('email')) {
+                $user->email_verified_at = null;
+            }
+
+            $user->save();
+        });
 
         Flux::toast(variant: 'success', text: __('Profile updated.'));
     }
