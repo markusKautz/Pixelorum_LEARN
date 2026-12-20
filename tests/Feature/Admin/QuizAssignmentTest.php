@@ -396,7 +396,7 @@ test('the learner drilldown lists attempts on handed out quizzes', function () {
     QuizAttempt::factory()->passed()->create(['user_id' => $learner->id, 'quiz_id' => $quiz->id]);
 
     $this->actingAs($this->admin)
-        ->get(route('admin.groups.learner', ['team' => $this->group, 'member' => $learner]))
+        ->get(route('admin.groups.learner', ['team' => $this->group, 'member' => $learner, 'tab' => 'attempts']))
         ->assertOk()
         ->assertSee('Wiederholung Netzwerke');
 });
@@ -414,7 +414,7 @@ test('withdrawing a quiz does not erase the attempts already made', function () 
     $quiz->teams()->detach();
 
     $this->actingAs($this->admin)
-        ->get(route('admin.groups.learner', ['team' => $this->group, 'member' => $learner]))
+        ->get(route('admin.groups.learner', ['team' => $this->group, 'member' => $learner, 'tab' => 'attempts']))
         ->assertOk()
         ->assertSee('Wiederholung Netzwerke');
 
@@ -444,7 +444,7 @@ test('a withdrawn learning path takes its attempts out of the evaluation', funct
     QuizAttempt::factory()->passed()->create(['user_id' => $learner->id, 'quiz_id' => $final->id]);
 
     $this->actingAs($this->admin)
-        ->get(route('admin.groups.learner', ['team' => $this->group, 'member' => $learner]))
+        ->get(route('admin.groups.learner', ['team' => $this->group, 'member' => $learner, 'tab' => 'attempts']))
         ->assertSee('Abschluss Netzwerke');
 
     // Bewusst anders als beim freien Quiz (Auftraggeber, 2026-07-25): ein
@@ -452,7 +452,7 @@ test('a withdrawn learning path takes its attempts out of the evaluation', funct
     $path->update(['status' => PathStatus::Draft]);
 
     $this->actingAs($this->admin)
-        ->get(route('admin.groups.learner', ['team' => $this->group, 'member' => $learner]))
+        ->get(route('admin.groups.learner', ['team' => $this->group, 'member' => $learner, 'tab' => 'attempts']))
         ->assertOk()
         ->assertDontSee('Abschluss Netzwerke');
 });

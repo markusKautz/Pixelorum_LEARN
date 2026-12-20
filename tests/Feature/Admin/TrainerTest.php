@@ -35,9 +35,9 @@ test('a trainer reaches the pages of an assigned group only', function () {
     $this->get(route('admin.groups.settings', $this->own))->assertForbidden();
     $this->get(route('admin.groups.trainers', $this->own))->assertForbidden();
 
-    $this->get(route('admin.groups.learner', [$this->own, $this->ownLearner]))->assertOk();
-    $this->get(route('admin.groups.learner', [$this->foreign, $this->foreignLearner]))->assertForbidden();
-    $this->get(route('admin.groups.learner', [$this->own, $this->foreignLearner]))->assertNotFound();
+    $this->get(route('admin.groups.learner', ['team' => $this->own, 'member' => $this->ownLearner]))->assertOk();
+    $this->get(route('admin.groups.learner', ['team' => $this->foreign, 'member' => $this->foreignLearner]))->assertForbidden();
+    $this->get(route('admin.groups.learner', ['team' => $this->own, 'member' => $this->foreignLearner]))->assertNotFound();
 });
 
 test('editing content stays closed to trainers', function (string $route) {

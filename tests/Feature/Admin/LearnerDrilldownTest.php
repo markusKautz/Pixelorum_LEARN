@@ -157,7 +157,7 @@ test('the quiz history shows the achieved percentage of each attempt', function 
 
     // 5/8 sind 62,5 % — abgerundet 62, nicht gerundet 63 (Entscheidung 7).
     Livewire::actingAs($this->admin)
-        ->test('pages::admin.analytics.learner', ['team' => $this->group, 'member' => $this->learner])
+        ->test('pages::admin.analytics.learner', ['team' => $this->group, 'member' => $this->learner, 'tab' => 'attempts'])
         ->assertOk()
         ->assertSee('5 von 8 (62 %)');
 });
@@ -190,7 +190,7 @@ test('weak spots are ranked by how often the question was answered wrong', funct
     answerWrong($this->learner, $quiz, $once, times: 1);
 
     $report = Livewire::actingAs($this->admin)
-        ->test('pages::admin.analytics.learner', ['team' => $this->group, 'member' => $this->learner])
+        ->test('pages::admin.analytics.learner', ['team' => $this->group, 'member' => $this->learner, 'tab' => 'weak-spots'])
         ->assertOk()
         ->assertSee('Was ist ein Subnetz?')
         ->instance()
@@ -283,7 +283,7 @@ test('answers of another apprentice never enter the drilldown', function () {
     answerWrong($other, $quiz, $question, times: 4);
 
     $report = Livewire::actingAs($this->admin)
-        ->test('pages::admin.analytics.learner', ['team' => $this->group, 'member' => $this->learner])
+        ->test('pages::admin.analytics.learner', ['team' => $this->group, 'member' => $this->learner, 'tab' => 'weak-spots'])
         ->assertOk()
         ->assertDontSee('Fremde Schwachstelle?')
         ->instance()
@@ -307,7 +307,7 @@ test('the weak spots stop at the top ten, without an expander', function () {
     }
 
     $component = Livewire::actingAs($this->admin)
-        ->test('pages::admin.analytics.learner', ['team' => $this->group, 'member' => $this->learner])
+        ->test('pages::admin.analytics.learner', ['team' => $this->group, 'member' => $this->learner, 'tab' => 'weak-spots'])
         ->assertOk()
         ->assertSee('Frage Nummer 10?')
         ->assertDontSee('Frage Nummer 11?')
@@ -585,27 +585,23 @@ test('the best attempt breaks ties by score then recency', function () {
     expect($rows[0]->bestAttempt->id)->toBe($olderBetterScore->id);
 });
 
-test('everything but the path table is wrapped in the accordion', function () {
-    $path = LearningPath::factory()->published()->verified()->assignedToAllGroups()->create(['title' => 'Netzwerke']);
-    Lesson::factory()->for($path)->create();
-
-    $html = Livewire::actingAs($this->admin)
-        ->test('pages::admin.analytics.learner', ['team' => $this->group, 'member' => $this->learner])
+test('paths, attempts and weak spots are separate tabs', function (?string $tab, string $shown) {
+    $response = $this->actingAs($this->admin)
+        ->get(route('admin.groups.learner', ['team' => $this->group, 'member' => $this->learner, 'tab' => $tab]))
         ->assertOk()
-        ->html();
+        ->assertSee('learner-average');
 
-    $dom = new DOMDocument;
-    @$dom->loadHTML($html);
-    $xpath = new DOMXPath($dom);
+    foreach (['learner-paths-table', 'learner-attempts-table', 'learner-weak-spots-table'] as $table) {
+        $table === $shown ? $response->assertSee($table) : $response->assertDontSee($table);
+    }
+})->with([
+    'paths' => [null, 'learner-paths-table'],
+    'attempts' => ['attempts', 'learner-attempts-table'],
+    'weak spots' => ['weak-spots', 'learner-weak-spots-table'],
+]);
 
-    $insideAccordion = fn (string $test): bool => (bool) $xpath->query(
-        '//*[@data-test="learner-accordion"]//*[@data-test="'.$test.'"]'
-    )->length;
-
-    // Gegenstück zur Gruppen-Auswertung: dort bleibt die Teilnehmer_innen-Tabelle
-    // offen, hier die Pfad-Tabelle (Retest 2026-07-29).
-    expect($insideAccordion('learner-attempts-table'))->toBeTrue()
-        ->and($insideAccordion('learner-weak-spots-table'))->toBeTrue()
-        ->and($insideAccordion('learner-paths-table'))->toBeFalse()
-        ->and((bool) $xpath->query('//*[@data-test="learner-paths-table"]')->length)->toBeTrue();
+test('an unknown tab yields a 404', function () {
+    $this->actingAs($this->admin)
+        ->get(route('admin.groups.learner', ['team' => $this->group, 'member' => $this->learner]).'/unbekannt')
+        ->assertNotFound();
 });
