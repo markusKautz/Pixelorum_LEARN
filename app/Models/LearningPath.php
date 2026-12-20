@@ -223,6 +223,25 @@ class LearningPath extends Model
     }
 
     /**
+     * Scope a query to paths whose title, slug or summary contains the term;
+     * ein leerer Begriff lässt den Filter aus.
+     *
+     * @param  Builder<LearningPath>  $query
+     */
+    #[Scope]
+    protected function search(Builder $query, ?string $term): void
+    {
+        $query->when(filled($term), function (Builder $query) use ($term): void {
+            $pattern = '%'.addcslashes(trim((string) $term), '%_\\').'%';
+
+            $query->where(fn (Builder $query) => $query
+                ->whereLike('title', $pattern)
+                ->orWhereLike('slug', $pattern)
+                ->orWhereLike('summary', $pattern));
+        });
+    }
+
+    /**
      * Scope a query to the paths apprentices may see.
      *
      * Grounding-Gate (Konzept e): ein Pfad wird erst sichtbar, wenn er
