@@ -171,3 +171,54 @@ test('an answer to a question outside the attempt is refused', function (bool $s
 
     expect(QuizAttempt::count())->toBe(0);
 })->with(['shuffled' => true, 'curated' => false]);
+
+/*
+ * #97: Ein laufender Versuch behält seine Regel. Ohne gespeicherte Liste gilt
+ * die aktuelle Quizzuordnung, auch wenn inzwischen gemischt wird.
+ */
+
+test('a resumed attempt without a list keeps following the quiz after shuffling is switched on', function () {
+    $quiz = flowQuiz($this->path, 2);
+    answerCurrent(flowPage($this->learner, $quiz)->call('start'));
+
+    $quiz->update(['shuffle_questions' => true]);
+
+    $page = flowPage($this->learner, $quiz)->call('start')->assertSet('questionOrder', []);
+
+    $added = flowQuestion($quiz, 3);
+
+    answerCurrent($page)->call('next')->assertSet('resultAttemptId', null);
+
+    expect($page->instance()->currentQuestion->id)->toBe($added->id);
+
+    answerCurrent($page)->call('next');
+
+    expect(QuizAttempt::sole())
+        ->max_score->toBe(3)
+        ->score->toBe(3);
+});
+
+test('a resumed attempt keeps its list after shuffling is switched off', function () {
+    $quiz = flowQuiz($this->path, 3, shuffle: true);
+    answerCurrent(flowPage($this->learner, $quiz)->call('start'));
+
+    $quiz->update(['shuffle_questions' => false]);
+
+    flowPage($this->learner, $quiz)->call('start')
+        ->assertSet('questionOrder', QuizAttempt::sole()->question_order)
+        ->assertSet('index', 1);
+});
+
+test('a tab with a shuffled order switches to an attempt without a list', function () {
+    $quiz = flowQuiz($this->path, 3, shuffle: true);
+    $shuffled = flowPage($this->learner, $quiz)->call('start');
+
+    $quiz->update(['shuffle_questions' => false]);
+    answerCurrent(flowPage($this->learner, $quiz)->call('start'));
+
+    answerCurrent($shuffled)
+        ->assertSet('questionOrder', [])
+        ->assertSet('index', 1);
+
+    expect(QuizAttempt::sole()->responses()->count())->toBe(1);
+});
