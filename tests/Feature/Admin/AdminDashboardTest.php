@@ -271,6 +271,30 @@ test('reports on questions without a path alone still make a to-do', function ()
         ->assertDontSeeHtml('data-test="todos-done"');
 });
 
+test('every reported question without a path stays reachable from the dashboard', function () {
+    $questions = Question::factory()->count(6)->create();
+    $questions->each(fn (Question $question) => ProblemReport::factory()->forQuestion($question)->create());
+    ProblemReport::factory()->forQuestion($questions->first())->create();
+
+    $html = Livewire::actingAs($this->admin)
+        ->test('pages::admin.dashboard')
+        ->assertSee('7 offene Meldungen zu Fragen ohne Lernpfad')
+        ->assertSeeHtml('href="'.route('admin.questions.index', ['reports' => 1]).'"')
+        ->html();
+
+    $linked = $questions->filter(fn (Question $question): bool => str_contains($html, 'href="'.route('admin.questions.edit', ['question' => $question]).'"'));
+
+    expect($linked)->toHaveCount(5)
+        ->and(substr_count($html, 'href="'.route('admin.questions.edit', ['question' => $questions->first()]).'"'))->toBe(1);
+
+    $listed = Livewire::withQueryParams(['reports' => 1])
+        ->actingAs($this->admin)
+        ->test('pages::admin.questions.index')
+        ->instance()->questions->pluck('id');
+
+    expect($listed->sort()->values()->all())->toBe($questions->modelKeys());
+});
+
 test('an expired invitation drops off once the person is invited again', function () {
     $group = Team::factory()->create();
     TeamInvitation::factory()->for($group)->create(['email' => 'anna@example.com', 'expires_at' => now()->subDays(3)]);
