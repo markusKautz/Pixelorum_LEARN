@@ -183,7 +183,7 @@ new class extends Component {
     }
 }; ?>
 
-<section class="w-full max-w-3xl space-y-8">
+<section class="w-full max-w-5xl space-y-8">
     <div>
         <flux:button
             variant="ghost"
@@ -307,45 +307,50 @@ new class extends Component {
         @php($shownLessons = $openOnly ? $this->lessons->filter(fn ($lesson) => $this->needsWork($lesson->source_reference) || $lesson->questions->contains(fn ($question) => $this->needsWork($question->source_reference))) : $this->lessons)
         @forelse ($shownLessons as $lesson)
             <div wire:key="review-lesson-{{ $lesson->id }}" class="space-y-3 rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-900" data-test="review-lesson">
-                <div class="flex items-center justify-between gap-3">
+                {{-- Belege unter dem Titel: lange Quellentitel lassen ihm sonst keinen Platz. --}}
+                <div class="space-y-1.5">
                     <a href="{{ route('admin.lessons.edit', ['learningPath' => $learningPath, 'lesson' => $lesson, 'tab' => 'details']) }}" wire:navigate class="font-medium hover:underline" data-test="review-lesson-link">{{ $lesson->title }}</a>
 
                     @if ($lesson->source_reference)
-                        <div class="flex flex-wrap justify-end gap-1">
+                        <div class="flex flex-wrap gap-1">
                             @foreach ($lesson->source_reference as $reference)
                                 @include('partials.admin.source-reference-badge', ['reference' => $reference, 'sources' => $this->sources])
                             @endforeach
                         </div>
                     @else
-                        <a href="{{ route('admin.lessons.edit', ['learningPath' => $learningPath, 'lesson' => $lesson, 'tab' => 'details']) }}" wire:navigate>
+                        <div>
+                            <a href="{{ route('admin.lessons.edit', ['learningPath' => $learningPath, 'lesson' => $lesson, 'tab' => 'details']) }}" wire:navigate>
                             <flux:badge size="sm" color="amber" icon:trailing="pencil-square" data-test="missing-reference-badge">
                                 {{ __('Add a source reference') }}
                             </flux:badge>
                         </a>
+                        </div>
                     @endif
                 </div>
 
                 @php($shownChecks = $openOnly ? $lesson->questions->filter(fn ($question) => $this->needsWork($question->source_reference)) : $lesson->questions)
                 @if ($shownChecks->isNotEmpty())
-                    <div class="space-y-2 border-t border-zinc-100 pt-3 dark:border-zinc-800">
+                    <div class="space-y-4 border-t border-zinc-100 pt-3 dark:border-zinc-800">
                         <flux:text class="text-sm font-medium">{{ __('Check questions') }}</flux:text>
 
                         @foreach ($shownChecks as $question)
-                            <div wire:key="review-check-{{ $question->id }}" class="flex items-center justify-between gap-3" data-test="review-question">
+                            <div wire:key="review-check-{{ $question->id }}" class="space-y-1.5" data-test="review-question">
                                 <a href="{{ route('admin.questions.edit', ['question' => $question, 'review' => $learningPath->slug]) }}" wire:navigate class="text-sm hover:underline" data-test="review-question-link">{{ $question->prompt }}</a>
 
                                 @if ($question->source_reference)
-                                    <div class="flex flex-wrap justify-end gap-1">
+                                    <div class="flex flex-wrap gap-1">
                                         @foreach ($question->source_reference as $reference)
                                             @include('partials.admin.source-reference-badge', ['reference' => $reference, 'sources' => $this->sources])
                                         @endforeach
                                     </div>
                                 @else
-                                    <a href="{{ route('admin.questions.edit', ['question' => $question, 'review' => $learningPath->slug]) }}" wire:navigate>
+                                    <div>
+                                        <a href="{{ route('admin.questions.edit', ['question' => $question, 'review' => $learningPath->slug]) }}" wire:navigate>
                                         <flux:badge size="sm" color="amber" icon:trailing="pencil-square" data-test="missing-reference-badge">
                                             {{ __('Add a source reference') }}
                                         </flux:badge>
                                     </a>
+                                    </div>
                                 @endif
                             </div>
                         @endforeach
@@ -360,23 +365,25 @@ new class extends Component {
     <div class="space-y-4">
         <flux:heading size="lg">{{ __('Pool questions') }}</flux:heading>
 
-        <div class="space-y-2 rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-900">
+        <div class="space-y-4 rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-900">
             @forelse ($openOnly ? $this->poolQuestions->filter(fn ($question) => $this->needsWork($question->source_reference)) : $this->poolQuestions as $question)
-                <div wire:key="review-pool-{{ $question->id }}" class="flex items-center justify-between gap-3" data-test="review-question">
+                <div wire:key="review-pool-{{ $question->id }}" class="space-y-1.5" data-test="review-question">
                     <a href="{{ route('admin.questions.edit', ['question' => $question, 'review' => $learningPath->slug]) }}" wire:navigate class="text-sm hover:underline" data-test="review-question-link">{{ $question->prompt }}</a>
 
                     @if ($question->source_reference)
-                        <div class="flex flex-wrap justify-end gap-1">
+                        <div class="flex flex-wrap gap-1">
                             @foreach ($question->source_reference as $reference)
                                 @include('partials.admin.source-reference-badge', ['reference' => $reference, 'sources' => $this->sources])
                             @endforeach
                         </div>
                     @else
-                        <a href="{{ route('admin.questions.edit', ['question' => $question, 'review' => $learningPath->slug]) }}" wire:navigate>
+                        <div>
+                            <a href="{{ route('admin.questions.edit', ['question' => $question, 'review' => $learningPath->slug]) }}" wire:navigate>
                             <flux:badge size="sm" color="amber" icon:trailing="pencil-square" data-test="missing-reference-badge">
                                 {{ __('Add a source reference') }}
                             </flux:badge>
                         </a>
+                        </div>
                     @endif
                 </div>
             @empty

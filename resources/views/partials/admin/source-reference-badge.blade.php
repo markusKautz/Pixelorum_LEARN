@@ -1,6 +1,6 @@
 {{--
     Ein Quellenbeleg in der Freigabe (DEV-3, E10): Titel statt source_id,
-    Webquellen verlinkt. Eine Quelle, die `content_sources` nicht kennt, steht
+    Webquellen verlinkt. Zu lange Belege werden gekürzt, der volle Text steht im Tooltip. Eine Quelle, die `content_sources` nicht kennt, steht
     rot mit ihrer source_id da und blockiert die Freigabe.
 
     @var array{source_id: string, page?: int, slide?: int, section?: string} $reference
@@ -17,11 +17,11 @@
 @endphp
 
 @if ($source === null)
-    <flux:badge size="sm" color="red" data-test="source-reference-badge" data-unknown-source title="{{ __('Unknown source') }}">{{ $label }}</flux:badge>
+    <flux:badge size="sm" color="red" class="max-w-full" data-test="source-reference-badge" data-unknown-source title="{{ __('Unknown source') }}"><span class="truncate">{{ $label }}</span></flux:badge>
 @elseif ($source->url !== null)
-    <a href="{{ $source->url }}" target="_blank" rel="noopener" title="{{ $source->source_id }}">
-        <flux:badge size="sm" color="zinc" icon:trailing="arrow-top-right-on-square" data-test="source-reference-badge">{{ $label }}</flux:badge>
+    <a href="{{ $source->url }}" target="_blank" rel="noopener" title="{{ $source->source_id }}" class="inline-flex max-w-full">
+        <flux:badge size="sm" color="zinc" icon:trailing="arrow-top-right-on-square" class="max-w-full" data-test="source-reference-badge"><span class="truncate" title="{{ $label }}">{{ $label }}</span></flux:badge>
     </a>
 @else
-    <flux:badge size="sm" color="zinc" data-test="source-reference-badge" title="{{ $source->source_id }}">{{ $label }}</flux:badge>
+    <flux:badge size="sm" color="zinc" class="max-w-full" data-test="source-reference-badge" title="{{ $source->source_id }}"><span class="truncate">{{ $label }}</span></flux:badge>
 @endif
