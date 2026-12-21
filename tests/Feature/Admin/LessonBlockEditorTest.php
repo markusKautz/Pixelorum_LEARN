@@ -565,7 +565,7 @@ test('fillFromReferences provides all default keys including empty section', fun
     ]);
 
     $component = Livewire::actingAs($this->admin)
-        ->test('pages::admin.lessons.edit', ['learningPath' => $this->path, 'lesson' => $lesson]);
+        ->test('pages::admin.lessons.edit', ['learningPath' => $this->path, 'lesson' => $lesson, 'tab' => 'details']);
 
     $refs = $component->get('sourceReference.references');
 
@@ -607,3 +607,51 @@ test('non string section is preserved for nested string validation', function ()
         ->call('saveDetails')
         ->assertHasErrors(['sourceReference.references.0.section']);
 });
+
+test('blocks show as preview and one block at a time opens its form', function () {
+    $first = blockOfType(null, $this->lesson, ['position' => 1, 'content' => ['body' => 'Erster Absatz']]);
+    $second = blockOfType(null, $this->lesson, ['position' => 2, 'content' => ['body' => 'Zweiter Absatz']]);
+
+    $page = Livewire::actingAs($this->admin)
+        ->test('pages::admin.lessons.edit', ['learningPath' => $this->path, 'lesson' => $this->lesson])
+        ->assertSee('Erster Absatz')
+        ->assertDontSeeHtml('data-test="block-form-markdown"');
+
+    $page->call('editBlock', $first->id)->assertSet('editingBlockId', $first->id);
+    expect(substr_count($page->html(), 'data-test="block-form-markdown"'))->toBe(1);
+
+    $page->call('editBlock', $second->id)->assertSet('editingBlockId', $second->id);
+
+    // Speichern schließt das Formular wieder.
+    $page->dispatch('block-saved')->assertSet('editingBlockId', null);
+});
+
+test('a new block opens its form right away', function () {
+    $page = Livewire::actingAs($this->admin)
+        ->test('pages::admin.lessons.edit', ['learningPath' => $this->path, 'lesson' => $this->lesson])
+        ->call('addBlock', LessonBlockType::Markdown->value);
+
+    expect($page->get('editingBlockId'))->toBe($this->lesson->blocks()->sole()->id);
+});
+
+test('a block of another lesson cannot be opened', function () {
+    $foreign = blockOfType(null, Lesson::factory()->for($this->path)->create());
+
+    Livewire::actingAs($this->admin)
+        ->test('pages::admin.lessons.edit', ['learningPath' => $this->path, 'lesson' => $this->lesson])
+        ->call('editBlock', $foreign->id)
+        ->assertNotFound();
+});
+
+test('blocks and lesson details are separate tabs', function (?string $tab, string $shown, string $hidden) {
+    blockOfType(null, $this->lesson);
+
+    $this->actingAs($this->admin)
+        ->get(route('admin.lessons.edit', ['learningPath' => $this->path, 'lesson' => $this->lesson, 'tab' => $tab]))
+        ->assertOk()
+        ->assertSee($shown, escape: false)
+        ->assertDontSee($hidden, escape: false);
+})->with([
+    'content' => [null, 'data-test="block-card"', 'data-test="lesson-details-form"'],
+    'details' => ['details', 'data-test="lesson-details-form"', 'data-test="block-card"'],
+]);

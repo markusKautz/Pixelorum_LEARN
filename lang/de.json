@@ -905,5 +905,10 @@
     "A final quiz is seen by every group its learning path is assigned to.": "Ein Abschluss-Quiz sehen alle Gruppen, denen sein Lernpfad zugewiesen ist.",
     "Deleting cannot be undone. Attempts by apprentices are deleted as well.": "Löschen lässt sich nicht rückgängig machen. Versuche von Teilnehmer_innen werden mitgelöscht.",
     "{1} Show :count problem|[2,*] Show :count problems": "{1} :count Problem anzeigen|[2,*] :count Probleme anzeigen",
-    "The path moves to the trash of the list, where you can restore it.": "Der Pfad wandert in den Papierkorb der Liste, dort kannst du ihn wiederherstellen."
+    "The path moves to the trash of the list, where you can restore it.": "Der Pfad wandert in den Papierkorb der Liste, dort kannst du ihn wiederherstellen.",
+    "Details": "Details",
+    "Discard the unsaved changes of the open block?": "Ungespeicherte Änderungen am offenen Block verwerfen?",
+    "The blocks of this lesson in reading order, as apprentices see them.": "Die Blöcke dieser Lektion in Lesereihenfolge, so wie Teilnehmer_innen sie sehen.",
+    "Not filled in yet. Open it with “Edit”.": "Noch nicht ausgefüllt. Öffne ihn mit „Bearbeiten“.",
+    "Lesson content": "Inhalt"
 }

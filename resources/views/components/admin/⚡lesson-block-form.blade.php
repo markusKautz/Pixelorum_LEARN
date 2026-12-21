@@ -314,7 +314,16 @@ new class extends Component {
     }
 }; ?>
 
-<form wire:submit="save" class="space-y-4" data-test="block-form-{{ $block->type->value }}">
+{{-- data-block-dirty: sagt der Lektionsseite, dass es ungespeicherte Änderungen gibt. --}}
+<form
+    wire:submit="save"
+    class="space-y-4"
+    x-data="{ dirty: false }"
+    x-on:input="dirty = true"
+    x-on:change="dirty = true"
+    x-bind:data-block-dirty="dirty ? '' : null"
+    data-test="block-form-{{ $block->type->value }}"
+>
     @switch($block->type)
         @case(App\Enums\LessonBlockType::Markdown)
             @include('partials.admin.block-forms.markdown')
