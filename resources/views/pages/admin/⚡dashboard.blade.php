@@ -3,11 +3,9 @@
 use App\Actions\Analytics\GroupProgressReport;
 use App\Data\Analytics\GroupSummary;
 use App\Enums\PathStatus;
-use App\Enums\QuizKind;
 use App\Enums\ReviewStatus;
 use App\Models\LearningPath;
 use App\Models\ProblemReport;
-use App\Models\Quiz;
 use App\Models\Team;
 use App\Models\TeamInvitation;
 use Illuminate\Database\Eloquent\Builder;
@@ -73,9 +71,6 @@ new class extends Component {
 
             $published = fn (): Builder => LearningPath::query()->where('status', PathStatus::Published)->orderBy('position');
 
-            $this->addPathTodo($todos, 'paths-without-group', 'user-group', __('Visible, but assigned to no group, so nobody sees them'),
-                $published()->whereDoesntHave('teams')->get(), fn (LearningPath $path): string => route('admin.learning-paths.edit', ['learningPath' => $path, 'tab' => 'groups']));
-
             $this->addPathTodo($todos, 'paths-unverified', 'shield-exclamation', __('Visible, but not verified, so apprentices do not see them yet'),
                 $published()->where('review_status', '!=', ReviewStatus::Verified)->get(), fn (LearningPath $path): string => route('admin.learning-paths.review', ['learningPath' => $path]));
 
@@ -83,18 +78,6 @@ new class extends Component {
                 LearningPath::query()->where('review_status', ReviewStatus::Verified)->withContentTimestamps()->orderBy('position')->get()
                     ->filter(fn (LearningPath $path): bool => $path->changedSinceVerification())->values(),
                 fn (LearningPath $path): string => route('admin.learning-paths.review', ['learningPath' => $path]));
-
-            $quizzes = Quiz::query()
-                ->where('kind', QuizKind::Custom)
-                ->where('status', PathStatus::Published)
-                ->whereDoesntHave('teams')
-                ->orderBy('title')
-                ->get();
-
-            if ($quizzes->isNotEmpty()) {
-                $todos[] = $this->todo('quizzes-unassigned', 'clipboard-document-check', __('Free quizzes that are visible but handed out to no group'),
-                    $quizzes->map(fn (Quiz $quiz): array => ['label' => $quiz->title, 'url' => route('admin.quizzes.edit', ['quiz' => $quiz, 'tab' => 'groups'])])->all());
-            }
         }
 
         $teamIds = $this->teams->modelKeys();
