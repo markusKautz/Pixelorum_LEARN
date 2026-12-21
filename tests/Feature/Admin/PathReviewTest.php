@@ -426,3 +426,50 @@ test('apprentices are forbidden on the review page and its actions', function ()
 
     expect($path->refresh()->review_status)->toBe(ReviewStatus::Unreviewed);
 });
+
+test('while something is missing the review shows only the open items and a disabled button', function () {
+    $path = LearningPath::factory()->create();
+    Lesson::factory()->for($path)->withSourceReference()->create(['title' => 'Belegte Lektion']);
+    $open = Lesson::factory()->for($path)->create(['title' => 'Offene Lektion', 'source_reference' => null]);
+    Question::factory()->for($path, 'learningPath')->withSourceReference()->singleChoice()->create(['prompt' => 'Belegte Frage?']);
+    $question = Question::factory()->for($path, 'learningPath')->singleChoice()->create(['prompt' => 'Offene Frage?', 'source_reference' => null]);
+
+    Livewire::actingAs($this->admin)
+        ->test('pages::admin.learning-paths.review', ['learningPath' => $path])
+        ->assertSet('openOnly', true)
+        ->assertSee('Noch nicht freigebbar')
+        ->assertSee('Offene Lektion')->assertDontSee('Belegte Lektion')
+        ->assertSee('Offene Frage?')->assertDontSee('Belegte Frage?')
+        ->assertSeeHtml('href="'.route('admin.lessons.edit', ['learningPath' => $path, 'lesson' => $open, 'tab' => 'details']).'"')
+        ->assertSeeHtml('href="'.route('admin.questions.edit', ['question' => $question, 'review' => $path->slug]).'"')
+        // Gesperrt: kein Auslöser für den Freigabe-Dialog.
+        ->assertDontSeeHtml("name: 'grant-verification'")
+        ->set('openOnly', false)
+        ->assertSee('Belegte Lektion')
+        ->assertSee('Belegte Frage?');
+});
+
+test('a complete path shows everything and can be verified', function () {
+    $path = LearningPath::factory()->create();
+    Lesson::factory()->for($path)->withSourceReference()->create(['title' => 'Belegte Lektion']);
+
+    Livewire::actingAs($this->admin)
+        ->test('pages::admin.learning-paths.review', ['learningPath' => $path])
+        ->assertSet('openOnly', false)
+        ->assertSee('Bereit zur Freigabe')
+        ->assertSee('Belegte Lektion');
+});
+
+test('a question opened from the review leads back to it', function () {
+    $path = LearningPath::factory()->create();
+    $question = Question::factory()->for($path, 'learningPath')->singleChoice()->create();
+
+    $this->actingAs($this->admin)
+        ->get(route('admin.questions.edit', ['question' => $question, 'review' => $path->slug]))
+        ->assertOk()
+        ->assertSee(route('admin.learning-paths.review', ['learningPath' => $path->slug]));
+
+    $this->get(route('admin.questions.edit', ['question' => $question, 'review' => 'gibt-es-nicht']))
+        ->assertOk()
+        ->assertDontSee(route('admin.learning-paths.review', ['learningPath' => 'gibt-es-nicht']));
+});

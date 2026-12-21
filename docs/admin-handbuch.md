@@ -122,7 +122,10 @@ Teilnehmer_innen sehen einen Pfad nur, wenn er **freigegeben** und **sichtbar** 
    zeigt alle Lektionen und Fragen mit ihren Quellenbelegen (Quelle und Seite,
    Folie oder Abschnitt). Prüfe die Inhalte gegen die Quellen und bestätige mit
    **„Freigabe erteilen“**. Das geht nur, wenn jede Lektion und jede Frage einen
-   Beleg hat und alle Quellen der Installation bekannt sind.
+   Beleg hat und alle Quellen der Installation bekannt sind. Bis dahin nennt der
+   Kasten oben, was fehlt, und „Nur offene Punkte“ blendet alles Erledigte aus.
+   Über den Titel einer Lektion oder Frage oder über „Beleg ergänzen“ kommst du
+   direkt zum Nachtragen; eine Frage führt mit „Zurück“ wieder zur Freigabe.
 2. **Sichtbar schalten:** „Sichtbar schalten“ in der Liste oder in der
    Detailansicht. „Unsichtbar schalten“ nimmt den Pfad für alle wieder weg.
 3. **Gruppen zuweisen:** in der Detailansicht unter „Gruppen“ (siehe

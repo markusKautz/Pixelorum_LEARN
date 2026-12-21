@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Component;
 
@@ -40,9 +41,22 @@ new class extends Component {
     /** Hinweis nach Typwechsel: Korrekt-Markierungen wurden zurückgesetzt. */
     public bool $typeChangeNotice = false;
 
+    /**
+     * Slug des Pfades, wenn die Frage aus dessen Freigabe geöffnet wurde
+     * (`?review=`); Zurück und Speichern führen dann dorthin zurück.
+     */
+    #[Locked]
+    public ?string $reviewPathSlug = null;
+
     public function mount(?Question $question = null): void
     {
         $this->question = $question?->exists ? $question : null;
+
+        $review = request()->query('review');
+
+        if (is_string($review) && LearningPath::where('slug', $review)->exists()) {
+            $this->reviewPathSlug = $review;
+        }
 
         $this->sourceReference->fillFromReferences($question?->source_reference);
 
@@ -235,7 +249,7 @@ new class extends Component {
 
         Flux::toast(variant: 'success', text: __('Question saved.'));
 
-        $this->redirectRoute('admin.questions.index', navigate: true);
+        $this->redirect($this->backUrl(), navigate: true);
     }
 
     /**
@@ -378,7 +392,14 @@ new class extends Component {
 
         Flux::toast(variant: 'success', text: __('Question deleted.'));
 
-        $this->redirectRoute('admin.questions.index', navigate: true);
+        $this->redirect($this->backUrl(), navigate: true);
+    }
+
+    public function backUrl(): string
+    {
+        return $this->reviewPathSlug !== null
+            ? route('admin.learning-paths.review', ['learningPath' => $this->reviewPathSlug])
+            : route('admin.questions.index');
     }
 
     public function render(): mixed
@@ -395,11 +416,11 @@ new class extends Component {
             variant="ghost"
             size="sm"
             icon="arrow-left"
-            :href="route('admin.questions.index')"
+            :href="$this->backUrl()"
             wire:navigate
             data-test="back-to-questions-button"
         >
-            {{ __('Questions') }}
+            {{ $reviewPathSlug !== null ? __('Verification') : __('Questions') }}
         </flux:button>
     </div>
 

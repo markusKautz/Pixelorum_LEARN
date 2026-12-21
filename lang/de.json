@@ -910,5 +910,13 @@
     "Discard the unsaved changes of the open block?": "Ungespeicherte Änderungen am offenen Block verwerfen?",
     "The blocks of this lesson in reading order, as apprentices see them.": "Die Blöcke dieser Lektion in Lesereihenfolge, so wie Teilnehmer_innen sie sehen.",
     "Not filled in yet. Open it with “Edit”.": "Noch nicht ausgefüllt. Öffne ihn mit „Bearbeiten“.",
-    "Lesson content": "Inhalt"
+    "Lesson content": "Inhalt",
+    "Not ready for verification yet": "Noch nicht freigebbar",
+    "Ready for verification": "Bereit zur Freigabe",
+    "{1} :count lesson without a source reference|[2,*] :count lessons without a source reference": "{1} :count Lektion ohne Quellenbeleg|[2,*] :count Lektionen ohne Quellenbeleg",
+    "{1} :count question without a source reference|[2,*] :count questions without a source reference": "{1} :count Frage ohne Quellenbeleg|[2,*] :count Fragen ohne Quellenbeleg",
+    "Check the content against the sources, then grant the verification.": "Prüfe die Inhalte gegen die Quellen und erteile dann die Freigabe.",
+    "Open items only": "Nur offene Punkte",
+    "Add a source reference": "Beleg ergänzen",
+    "Nothing open here.": "Hier ist nichts offen."
 }
