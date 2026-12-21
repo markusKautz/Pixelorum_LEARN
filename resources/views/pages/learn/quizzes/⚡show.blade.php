@@ -55,6 +55,14 @@ new class extends Component {
     #[Locked]
     public array $questionOrder = [];
 
+    /**
+     * Der Versuch, mit dem diese Ansicht arbeitet, sonst null. Ist er nicht
+     * mehr der offene, war ein anderer Tab schneller; die Ansicht speichert
+     * dann nichts mehr in eine Runde, die sie nicht zeigt (#107).
+     */
+    #[Locked]
+    public ?int $attemptId = null;
+
     /** Der finalisierte Versuch der Ergebnisansicht, sonst null. */
     #[Locked]
     public ?int $resultAttemptId = null;
@@ -75,6 +83,7 @@ new class extends Component {
             // zählt über die Fragen *in dieser* Reihenfolge.
             $this->questionOrder = $this->openAttemptOrder();
             $this->index = $this->firstUnansweredIndex();
+            $this->attemptId = $this->openAttempt->id;
         }
     }
 
@@ -97,6 +106,7 @@ new class extends Component {
         $this->questionOrder = $this->openAttempt !== null
             ? $this->openAttemptOrder()
             : $this->resolveQuestionOrder();
+        $this->attemptId = $this->openAttempt?->id;
 
         unset($this->questions, $this->currentQuestion);
 
@@ -117,7 +127,7 @@ new class extends Component {
     {
         Gate::authorize('view', $this->quiz);
 
-        if ($this->adoptOpenAttemptOrder()) {
+        if ($this->syncWithOpenAttempt()) {
             return;
         }
 
@@ -138,7 +148,7 @@ new class extends Component {
         $this->resetErrorBag('selection');
 
         try {
-            $recordAnswer->handle(
+            $attempt = $recordAnswer->handle(
                 Auth::user(),
                 $this->quiz,
                 $question,
@@ -150,51 +160,67 @@ new class extends Component {
             // Ein anderer Tab war mit einer anderen Fragenmenge schneller.
             unset($this->openAttempt, $this->responses, $this->questions, $this->currentQuestion);
 
-            if (! $this->adoptOpenAttemptOrder() && $this->openAttempt === null) {
-                // Kein Versuch offen, die angezeigte Liste ist aber veraltet,
-                // etwa weil die Übungsauswahl ersetzt wurde (#103).
-                $this->questionOrder = $this->resolveQuestionOrder();
-                $this->index = 0;
-
-                unset($this->questions, $this->currentQuestion);
-
-                $this->syncSelection();
+            // Ohne offenen Versuch ist die angezeigte Liste veraltet, etwa weil
+            // die Übungsauswahl ersetzt wurde (#103): die aktuelle Runde laden.
+            if (! $this->syncWithOpenAttempt() && $this->openAttempt === null) {
+                $this->loadRound();
             }
 
             return;
         }
 
+        $this->attemptId = $attempt->id;
+
         unset($this->openAttempt, $this->responses);
     }
 
     /**
-     * Auf die Reihenfolge des offenen Versuchs wechseln, falls diese Ansicht
-     * eine andere zeigt: Ein zweiter Tab mischt beim Start für sich, es gilt
-     * aber die Liste, die mit der ersten Antwort gespeichert wurde (#63).
+     * Die Ansicht auf den offenen Versuch bringen, falls sie einen anderen
+     * Stand zeigt.
+     *
+     * Zwei Fälle: Ein zweiter Tab mischt beim Start für sich, es gilt aber die
+     * Liste, die mit der ersten Antwort gespeichert wurde (#63). Oder der
+     * Versuch dieser Ansicht ist nicht mehr offen, weil er in einem anderen
+     * Tab verworfen, abgeschlossen oder ersetzt wurde, auch durch eine Runde
+     * mit denselben Fragen (#107).
      *
      * @return bool ob gewechselt wurde; die laufende Aktion bezog sich dann
-     *              auf eine Frage, die so nicht mehr angezeigt wird
+     *              auf eine Frage oder Runde, die so nicht mehr angezeigt wird
      */
-    protected function adoptOpenAttemptOrder(): bool
+    protected function syncWithOpenAttempt(): bool
     {
-        if ($this->openAttempt === null) {
+        $open = $this->openAttempt;
+
+        if ($this->attemptId !== null && $open?->id !== $this->attemptId) {
+            $this->loadRound();
+
+            return true;
+        }
+
+        if ($open === null || $this->openAttemptOrder() === $this->questionOrder) {
             return false;
         }
 
-        $order = $this->openAttemptOrder();
-
-        if ($order === $this->questionOrder) {
-            return false;
-        }
-
-        $this->questionOrder = $order;
-
-        unset($this->questions, $this->currentQuestion);
-
-        $this->index = $this->firstUnansweredIndex();
-        $this->syncSelection();
+        $this->loadRound();
 
         return true;
+    }
+
+    /**
+     * Die aktuelle Runde zeigen: den offenen Versuch ab seiner ersten offenen
+     * Frage, sonst eine neue Runde von vorn.
+     */
+    protected function loadRound(): void
+    {
+        $open = $this->openAttempt;
+
+        $this->questionOrder = $open !== null ? $this->openAttemptOrder() : $this->resolveQuestionOrder();
+        $this->attemptId = $open?->id;
+
+        unset($this->responses, $this->questions, $this->currentQuestion);
+
+        $this->index = $open !== null ? $this->firstUnansweredIndex() : 0;
+        $this->syncSelection();
     }
 
     /**
@@ -219,7 +245,7 @@ new class extends Component {
     {
         Gate::authorize('view', $this->quiz);
 
-        if ($this->adoptOpenAttemptOrder()) {
+        if ($this->syncWithOpenAttempt()) {
             return;
         }
 
@@ -274,7 +300,7 @@ new class extends Component {
     {
         // Auch die Reihenfolge fällt: der nächste Durchgang eines gemischten
         // Quiz soll anders gemischt sein.
-        $this->reset('index', 'selection', 'started', 'resultAttemptId', 'questionOrder');
+        $this->reset('index', 'selection', 'started', 'resultAttemptId', 'questionOrder', 'attemptId');
 
         unset($this->openAttempt, $this->responses, $this->questions, $this->currentQuestion);
     }
