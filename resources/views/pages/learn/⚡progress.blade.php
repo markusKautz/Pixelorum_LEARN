@@ -4,6 +4,7 @@ use App\Actions\Analytics\LearnerProgressReport;
 use App\Actions\Learning\BuildPracticeQuiz;
 use App\Data\Analytics\LearnerReport;
 use App\Data\Analytics\WeakSpot;
+use App\Exceptions\OpenPracticeRoundChangedException;
 use App\Models\QuizAttempt;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Computed;
@@ -51,9 +52,10 @@ new class extends Component {
      * Pfad bleiben beim alten Verhalten: Sprung auf das Quiz des jüngsten
      * falschen Versuchs.
      *
-     * @param  bool  $discardOpenRound  eine offene Runde ohne Rückfrage verwerfen (#67)
+     * @param  int|null  $discardAttemptId  die offene Runde aus der Rückfrage, deren
+     *                                      Verwerfen bestätigt wurde (#67, #98)
      */
-    public function practiseAgain(int $questionId, bool $discardOpenRound = false): void
+    public function practiseAgain(int $questionId, ?int $discardAttemptId = null): void
     {
         $spot = collect($this->report->weakSpots)
             ->first(fn (WeakSpot $s): bool => $s->question->id === $questionId);
@@ -76,21 +78,35 @@ new class extends Component {
 
         $buildPracticeQuiz = app(BuildPracticeQuiz::class);
 
-        if (! $discardOpenRound && $buildPracticeQuiz->openRound(Auth::user()) !== null) {
-            $this->pendingQuestionId = $questionId;
-            $this->modal('open-practice-round')->show();
+        if ($discardAttemptId === null && $buildPracticeQuiz->openRound(Auth::user()) !== null) {
+            $this->askAboutOpenRound($questionId);
 
             return;
         }
 
-        $quiz = $buildPracticeQuiz->handle(
-            Auth::user(),
-            [$pathId],
-            BuildPracticeQuiz::DEFAULT_QUESTION_COUNT,
-            [$questionId],
-        );
+        try {
+            $quiz = $buildPracticeQuiz->handle(
+                Auth::user(),
+                [$pathId],
+                BuildPracticeQuiz::DEFAULT_QUESTION_COUNT,
+                [$questionId],
+                $discardAttemptId,
+            );
+        } catch (OpenPracticeRoundChangedException) {
+            // Inzwischen ist eine andere Runde offen: erneut fragen, nicht verwerfen.
+            $this->askAboutOpenRound($questionId);
+
+            return;
+        }
 
         $this->redirectRoute('learn.quizzes.show', ['quiz' => $quiz], navigate: true);
+    }
+
+    protected function askAboutOpenRound(int $questionId): void
+    {
+        $this->pendingQuestionId = $questionId;
+        unset($this->openRound);
+        $this->modal('open-practice-round')->show();
     }
 
     /** Die offene Runde für die Rückfrage; ohne Rückfrage wird nichts abgefragt. */
@@ -294,6 +310,6 @@ new class extends Component {
 
     <x-learn.open-round-modal
         :round="$this->openRound"
-        :discard-action="'practiseAgain('.(int) $pendingQuestionId.', true)'"
+        :discard-action="'practiseAgain('.(int) $pendingQuestionId.', '.(int) $this->openRound?->id.')'"
     />
 </section>

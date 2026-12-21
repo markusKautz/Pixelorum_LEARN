@@ -4,6 +4,7 @@ namespace App\Actions\Learning;
 
 use App\Enums\PathStatus;
 use App\Enums\QuizKind;
+use App\Exceptions\OpenPracticeRoundChangedException;
 use App\Models\LearningPath;
 use App\Models\Question;
 use App\Models\Quiz;
@@ -47,7 +48,9 @@ class BuildPracticeQuiz
      * Eine noch offene Runde wird verworfen (#67): Sie hält ihre alte
      * Fragenliste fest und würde die neue Auswahl sonst verdecken. Ob es
      * etwas zu verwerfen gibt, fragt die Aufrufstelle vorher über
-     * {@see self::openRound()} ab und lässt es bestätigen.
+     * {@see self::openRound()} ab und lässt es bestätigen. Verworfen wird nur
+     * die bestätigte Runde: Ist eine andere offen, etwa aus einem zweiten
+     * Tab, bleibt alles unverändert (#98).
      *
      * @param  array<int, int>  $pathIds  gewünschte Pfade; ungültige oder für
      *                                    Teilnehmer_innen unsichtbare werden verworfen
@@ -55,17 +58,28 @@ class BuildPracticeQuiz
      * @param  array<int, int>  $pinnedQuestionIds  diese Fragen werden fest
      *                                              gesetzt und fehlen damit in
      *                                              der Zufallsziehung (F2)
+     * @param  int|null  $discardAttemptId  die offene Runde, deren Verwerfen
+     *                                      bestätigt wurde; null, wenn keine
+     *                                      zur Rückfrage stand
+     *
+     * @throws OpenPracticeRoundChangedException wenn eine andere Runde offen ist
      */
-    public function handle(User $learner, array $pathIds, int $count, array $pinnedQuestionIds = []): Quiz
+    public function handle(User $learner, array $pathIds, int $count, array $pinnedQuestionIds = [], ?int $discardAttemptId = null): Quiz
     {
         $questionIds = $this->drawQuestionIds($learner, $pathIds, $count, $pinnedQuestionIds);
 
-        return DB::transaction(function () use ($learner, $questionIds): Quiz {
+        return DB::transaction(function () use ($learner, $questionIds, $discardAttemptId): Quiz {
             $quiz = $this->practiceQuizOf($learner);
 
             // Einen laufenden Versuch gibt es höchstens einmal; seine Antworten
             // nimmt der Fremdschlüssel mit.
-            $quiz->attempts()->where('user_id', $learner->id)->whereNull('completed_at')->delete();
+            $open = $quiz->attempts()->where('user_id', $learner->id)->whereNull('completed_at')->lockForUpdate()->first();
+
+            if ($open !== null && $open->id !== $discardAttemptId && $this->isResumable($open)) {
+                throw new OpenPracticeRoundChangedException;
+            }
+
+            $open?->delete();
 
             /*
              * detach()+attach() statt sync(): sync() hängt jede neue Zeile
@@ -96,9 +110,16 @@ class BuildPracticeQuiz
                 ->where('created_by', $learner->id))
             ->first();
 
-        return $attempt !== null && Question::query()->whereKey($attempt->question_order ?? [])->exists()
-            ? $attempt
-            : null;
+        return $attempt !== null && $this->isResumable($attempt) ? $attempt : null;
+    }
+
+    /**
+     * Ob sich eine offene Runde fortsetzen lässt: Mindestens eine ihrer
+     * Fragen gibt es noch.
+     */
+    protected function isResumable(QuizAttempt $attempt): bool
+    {
+        return Question::query()->whereKey($attempt->question_order ?? [])->exists();
     }
 
     /**

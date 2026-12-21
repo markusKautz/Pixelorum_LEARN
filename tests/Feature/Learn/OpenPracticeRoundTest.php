@@ -2,6 +2,7 @@
 
 use App\Actions\Learning\BuildPracticeQuiz;
 use App\Enums\QuestionType;
+use App\Exceptions\OpenPracticeRoundChangedException;
 use App\Models\LearningPath;
 use App\Models\Question;
 use App\Models\QuestionOption;
@@ -90,7 +91,7 @@ test('discarding removes the open round and starts the new selection', function 
 
     chooseRound($this->learner, $this->second)
         ->call('startPractice')
-        ->call('startPractice', true)
+        ->call('startPractice', $open->id)
         ->assertRedirect(route('learn.quizzes.show', $open->quiz_id));
 
     expect(QuizAttempt::count())->toBe(0)
@@ -141,13 +142,79 @@ test('practising a weak spot asks as well', function () {
         ->test('pages::learn.progress')
         ->call('practiseAgain', $weak->id)
         ->assertNoRedirect()
-        ->assertSee("practiseAgain({$weak->id}, true)");
+        ->assertSee("practiseAgain({$weak->id}, {$open->id})");
 
     expect($open->fresh())->not->toBeNull();
 
-    $page->call('practiseAgain', $weak->id, true)
+    $page->call('practiseAgain', $weak->id, $open->id)
         ->assertRedirect(route('learn.quizzes.show', $open->quiz_id));
 
     expect($open->fresh())->toBeNull()
         ->and($open->quiz->questions()->pluck('questions.id'))->toContain($weak->id);
+});
+
+/*
+ * #98: Die Bestätigung gilt der Runde, die in der Rückfrage stand. Ist in
+ * einem anderen Tab inzwischen eine neue offen, bleibt diese erhalten.
+ */
+
+/**
+ * Im anderen Tab: die Runde abschließen und eine neue mit einer Antwort beginnen.
+ *
+ * @return array{0: QuizAttempt, 1: array<int, int>} die neue Runde und ihre Fragen
+ */
+function replaceRoundElsewhere(User $learner, QuizAttempt $round, LearningPath $path): array
+{
+    $round->update(['completed_at' => now()]);
+    $next = leaveRoundOpen($learner, $path);
+
+    return [$next, $next->quiz->questions()->pluck('questions.id')->all()];
+}
+
+test('a stale confirmation in the practice planner keeps a newer round', function () {
+    $open = leaveRoundOpen($this->learner, $this->first);
+    $page = chooseRound($this->learner, $this->second)->call('startPractice');
+
+    [$next, $questions] = replaceRoundElsewhere($this->learner, $open, $this->first);
+
+    $page->call('startPractice', $open->id)
+        ->assertNoRedirect()
+        ->assertSee("startPractice({$next->id})");
+
+    expect($next->fresh())->not->toBeNull()
+        ->and($next->responses()->count())->toBe(1)
+        ->and($next->quiz->questions()->pluck('questions.id')->all())->toBe($questions)
+        ->and($open->fresh())->not->toBeNull();
+});
+
+test('a stale confirmation for a weak spot keeps a newer round', function () {
+    $open = leaveRoundOpen($this->learner, $this->first);
+
+    $weak = $this->second->questions()->first();
+    $attempt = QuizAttempt::factory()->for($this->learner)->for(Quiz::factory()->pathFinal($this->second)->published())->create(['completed_at' => now()]);
+    QuestionResponse::factory()->create(['quiz_attempt_id' => $attempt->id, 'question_id' => $weak->id, 'is_correct' => false]);
+
+    $page = Livewire::actingAs($this->learner)->test('pages::learn.progress')->call('practiseAgain', $weak->id);
+
+    [$next, $questions] = replaceRoundElsewhere($this->learner, $open, $this->first);
+
+    $page->call('practiseAgain', $weak->id, $open->id)
+        ->assertNoRedirect()
+        ->assertSee("practiseAgain({$weak->id}, {$next->id})");
+
+    expect($next->fresh())->not->toBeNull()
+        ->and($next->responses()->count())->toBe(1)
+        ->and($next->quiz->questions()->pluck('questions.id')->all())->toBe($questions);
+});
+
+test('starting without a confirmation never discards a round', function () {
+    $open = leaveRoundOpen($this->learner, $this->first);
+    $questions = $open->quiz->questions()->pluck('questions.id')->all();
+
+    expect(fn () => app(BuildPracticeQuiz::class)->handle($this->learner, [$this->second->id], 3))
+        ->toThrow(OpenPracticeRoundChangedException::class);
+
+    expect($open->fresh())->not->toBeNull()
+        ->and($open->responses()->count())->toBe(1)
+        ->and($open->quiz->questions()->pluck('questions.id')->all())->toBe($questions);
 });
