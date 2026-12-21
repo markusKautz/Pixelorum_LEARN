@@ -51,6 +51,7 @@ class RecordAnswer
      *                                          einfriert (Sprint 5.5)
      *
      * @throws QuestionNotInAttemptException wenn die Frage nicht zum Versuch gehört
+     *                                       oder die angezeigte Liste veraltet ist
      */
     public function handle(
         User $user,
@@ -63,10 +64,17 @@ class RecordAnswer
         $isCorrect = $this->evaluateAnswer->handle($question, $selectedOptionIds);
 
         return DB::transaction(function () use ($user, $quiz, $question, $selectedOptionIds, $attempt, $isCorrect, $questionOrder): QuizAttempt {
+            if ($attempt === null) {
+                // Dieselbe Sperre wie beim Wechsel der Übungsauswahl (#103).
+                Quiz::query()->whereKey($quiz->id)->lockForUpdate()->first();
+            }
+
+            $frozenOrder = $this->frozenQuestionOrder($quiz, $questionOrder);
+
             $attempt ??= QuizAttempt::firstOrCreate(
                 ['user_id' => $user->id, 'quiz_id' => $quiz->id, 'completed_at' => null],
                 [
-                    'question_order' => $this->frozenQuestionOrder($quiz, $questionOrder),
+                    'question_order' => $frozenOrder,
                     // score/max_score/passed sind nicht nullable (Migration
                     // 2026_07_17_014705). Ein laufender Versuch trägt deshalb
                     // 0/0/false; die echten Werte schreibt allein FinalizeAttempt.
@@ -78,6 +86,13 @@ class RecordAnswer
             );
 
             if (! $this->belongsToAttempt($question, $quiz, $attempt)) {
+                throw new QuestionNotInAttemptException;
+            }
+
+            // Ein neuer Versuch hält nur fest, was das Quiz gerade enthält. Eine
+            // alte Ansicht brächte sonst eine inzwischen ersetzte Übungsauswahl
+            // zurück (#103). Die Exception rollt das Anlegen zurück.
+            if ($attempt->wasRecentlyCreated && $frozenOrder !== null && ! $this->matchesQuiz($quiz, $frozenOrder)) {
                 throw new QuestionNotInAttemptException;
             }
 
@@ -107,6 +122,21 @@ class RecordAnswer
         return $attempt->question_order !== null
             ? in_array($question->id, $attempt->question_order, true)
             : $quiz->questions()->whereKey($question->id)->exists();
+    }
+
+    /**
+     * Ob die Liste genau die Fragen enthält, die das Quiz gerade zugeordnet hat.
+     *
+     * @param  array<int, int>  $questionOrder
+     */
+    protected function matchesQuiz(Quiz $quiz, array $questionOrder): bool
+    {
+        $current = $quiz->questions()->pluck('questions.id')->all();
+
+        sort($current);
+        sort($questionOrder);
+
+        return $current === $questionOrder;
     }
 
     /**

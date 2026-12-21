@@ -150,7 +150,16 @@ new class extends Component {
             // Ein anderer Tab war mit einer anderen Fragenmenge schneller.
             unset($this->openAttempt, $this->responses, $this->questions, $this->currentQuestion);
 
-            $this->adoptOpenAttemptOrder();
+            if (! $this->adoptOpenAttemptOrder() && $this->openAttempt === null) {
+                // Kein Versuch offen, die angezeigte Liste ist aber veraltet,
+                // etwa weil die Übungsauswahl ersetzt wurde (#103).
+                $this->questionOrder = $this->resolveQuestionOrder();
+                $this->index = 0;
+
+                unset($this->questions, $this->currentQuestion);
+
+                $this->syncSelection();
+            }
 
             return;
         }
