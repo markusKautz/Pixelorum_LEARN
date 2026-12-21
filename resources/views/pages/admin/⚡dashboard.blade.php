@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Computed;
 use Livewire\Component;
 
@@ -61,13 +62,19 @@ new class extends Component {
         $todos = [];
 
         if (Gate::allows('admin')) {
-            $openReports = ProblemReport::query()->open()->count();
+            // Nur Meldungen zu Pfaden außerhalb des Papierkorbs: Nur die zeigt der
+            // Filter der Pfadliste. Nach dem Wiederherstellen zählen sie wieder (#99).
+            $openReports = ProblemReport::query()->open()
+                ->whereHas('learningPath', fn (Builder $query) => $query->withoutTrashed())
+                ->count();
 
             if ($openReports > 0) {
                 $todos[] = $this->todo('reports', 'flag', trans_choice('{1} :count open report from apprentices|[2,*] :count open reports from apprentices', $openReports, ['count' => $openReports]), [
                     ['label' => __('Show the paths with open reports'), 'url' => route('admin.learning-paths.index', ['reports' => 1])],
                 ]);
             }
+
+            $this->addQuestionReportsTodo($todos);
 
             $published = fn (): Builder => LearningPath::query()->where('status', PathStatus::Published)->orderBy('position');
 
@@ -146,6 +153,32 @@ new class extends Component {
             'items' => array_slice($items, 0, self::ITEMS_SHOWN),
             'more' => max(0, count($items) - self::ITEMS_SHOWN),
         ];
+    }
+
+    /**
+     * Meldungen zu Fragen ohne Lernpfad, etwa aus freien Quizzen. Sie stehen in
+     * keiner Pfadliste und werden an der Frage bearbeitet (#99).
+     *
+     * @param  list<array{key: string, icon: string, title: string, items: list<array{label: string, url: string}>, more: int}>  $todos
+     */
+    private function addQuestionReportsTodo(array &$todos): void
+    {
+        $reports = ProblemReport::query()->open()
+            ->whereNull('learning_path_id')
+            ->whereHas('question')
+            ->with('question:id,prompt')
+            ->orderBy('question_id')
+            ->get();
+
+        if ($reports->isEmpty()) {
+            return;
+        }
+
+        $todos[] = $this->todo('question-reports', 'flag', trans_choice('{1} :count open report on questions without a path|[2,*] :count open reports on questions without a path', $reports->count(), ['count' => $reports->count()]),
+            $reports->unique('question_id')->map(fn (ProblemReport $report): array => [
+                'label' => Str::limit($report->question->prompt, 80),
+                'url' => route('admin.questions.edit', ['question' => $report->question]),
+            ])->values()->all());
     }
 
     /**

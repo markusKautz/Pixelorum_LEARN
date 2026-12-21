@@ -4,6 +4,7 @@ use App\Models\LearningPath;
 use App\Models\Lesson;
 use App\Models\LessonCompletion;
 use App\Models\ProblemReport;
+use App\Models\Question;
 use App\Models\Quiz;
 use App\Models\Team;
 use App\Models\TeamInvitation;
@@ -229,6 +230,45 @@ test('the to-do list names what needs attention and links to where it is fixed',
         ->assertSeeHtml('data-test="todo-invitations-expiring"')
         ->assertSeeHtml('data-test="todo-invitations-expired"')
         ->assertSee('Lehrjahr 4: 1');
+});
+
+test('open reports are counted where they can be handled', function () {
+    $path = LearningPath::factory()->published()->verified()->create();
+    ProblemReport::factory()->forQuestion(Question::factory()->for($path)->create())->create();
+    ProblemReport::factory()->forQuestion(Question::factory()->for($path)->create())->resolved()->create();
+
+    $free = Question::factory()->create(['prompt' => 'Freie Frage mit Meldung']);
+    ProblemReport::factory()->forQuestion($free)->create();
+
+    $trashed = LearningPath::factory()->published()->verified()->create();
+    ProblemReport::factory()->forQuestion(Question::factory()->for($trashed)->create())->create();
+    $trashed->delete();
+
+    $dashboard = fn () => Livewire::actingAs($this->admin)->test('pages::admin.dashboard');
+
+    $dashboard()
+        ->assertSee('1 offene Meldung von Teilnehmer_innen')
+        ->assertSeeHtml('data-test="todo-question-reports"')
+        ->assertSee('1 offene Meldung zu Fragen ohne Lernpfad')
+        ->assertSeeHtml('href="'.route('admin.questions.edit', ['question' => $free]).'"')
+        ->assertSee('Freie Frage mit Meldung');
+
+    expect(Livewire::actingAs($this->admin)->test('pages::admin.learning-paths.index')
+        ->set('withOpenReports', true)->instance()->paths->modelKeys())->toBe([$path->id]);
+
+    $trashed->restore();
+
+    $dashboard()->assertSee('2 offene Meldungen von Teilnehmer_innen');
+});
+
+test('reports on questions without a path alone still make a to-do', function () {
+    ProblemReport::factory()->forQuestion(Question::factory()->create())->create();
+
+    Livewire::actingAs($this->admin)
+        ->test('pages::admin.dashboard')
+        ->assertDontSeeHtml('data-test="todo-reports"')
+        ->assertSeeHtml('data-test="todo-question-reports"')
+        ->assertDontSeeHtml('data-test="todos-done"');
 });
 
 test('an expired invitation drops off once the person is invited again', function () {
