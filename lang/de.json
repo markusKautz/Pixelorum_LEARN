@@ -918,5 +918,18 @@
     "Check the content against the sources, then grant the verification.": "Prüfe die Inhalte gegen die Quellen und erteile dann die Freigabe.",
     "Open items only": "Nur offene Punkte",
     "Add a source reference": "Beleg ergänzen",
-    "Nothing open here.": "Hier ist nichts offen."
+    "Nothing open here.": "Hier ist nichts offen.",
+    "{1} :count open report from apprentices|[2,*] :count open reports from apprentices": "{1} :count offene Meldung von Teilnehmer_innen|[2,*] :count offene Meldungen von Teilnehmer_innen",
+    "Show the paths with open reports": "Lernpfade mit offenen Meldungen anzeigen",
+    "Visible, but assigned to no group, so nobody sees them": "Sichtbar, aber keiner Gruppe zugewiesen, also für niemanden zu sehen",
+    "Visible, but not verified, so apprentices do not see them yet": "Sichtbar, aber nicht freigegeben, also für Teilnehmer_innen noch nicht zu sehen",
+    "Free quizzes that are visible but handed out to no group": "Freie Quizze, die sichtbar, aber an keine Gruppe ausgegeben sind",
+    "Invitations that expire within :days days": "Einladungen, die in den nächsten :days Tagen ablaufen",
+    "Invitations that expired in the last :days days without anyone joining": "Einladungen, die in den letzten :days Tagen abgelaufen sind, ohne dass jemand beigetreten ist",
+    "Inactive apprentices, by the threshold of each group": "Inaktive Teilnehmer_innen, nach der Schwelle der jeweiligen Gruppe",
+    "To do": "Zu erledigen",
+    "All done. Nothing needs your attention right now.": "Alles erledigt. Gerade braucht nichts deine Aufmerksamkeit.",
+    "Your groups": "Deine Gruppen",
+    ":done of :total": ":done von :total",
+    "No running groups.": "Keine laufenden Gruppen."
 }

@@ -283,8 +283,15 @@ deiner Quizliste; ihre Antworten fließen aber in die Auswertung der Schwachstel
 
 ## Auswertung
 
-- **Dashboard:** die laufenden Gruppen auf einen Blick, mit der Zahl der Teilnehmer_innen,
-  die in den letzten sieben Tagen aktiv waren. Archivierte Gruppen zählen nicht mit.
+- **Dashboard:** oben die Zahl der Teilnehmer_innen, die in den letzten sieben Tagen
+  aktiv waren. Darunter **„Zu erledigen“**: offene Meldungen, sichtbare Lernpfade ohne
+  Gruppe, sichtbare, aber nicht freigegebene oder seit der Freigabe geänderte Pfade,
+  sichtbare freie Quizze ohne Gruppe, Einladungen, die in drei Tagen ablaufen oder in
+  den letzten 14 Tagen ohne Beitritt abgelaufen sind (eine neue Einladung derselben
+  Adresse erledigt das), und inaktive Teilnehmer_innen je Gruppe. Jeder Eintrag führt
+  dorthin, wo du ihn erledigst. Trainer_innen sehen nur die Einladungen und Inaktiven
+  ihrer Gruppen. Ganz unten **„Deine Gruppen“** mit einer Zeile je laufender Gruppe;
+  der Name öffnet ihre Auswertung. Archivierte Gruppen zählen nicht mit.
 - **Auswertung einer Gruppe:** Lesefortschritt je Pfad (nur die Pfade, die die
   Gruppe sieht), Verteilung der Teilnehmer_innen nach Lesefortschritt, Abschluss-Quizze mit
   Bestehensquote, ausgegebene freie Quizze und inaktive Teilnehmer_innen. Die Bestehensquote zählt alle Mitglieder der

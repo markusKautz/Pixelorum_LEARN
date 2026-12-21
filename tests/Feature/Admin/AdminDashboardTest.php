@@ -3,7 +3,10 @@
 use App\Models\LearningPath;
 use App\Models\Lesson;
 use App\Models\LessonCompletion;
+use App\Models\ProblemReport;
+use App\Models\Quiz;
 use App\Models\Team;
+use App\Models\TeamInvitation;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
@@ -184,13 +187,83 @@ test('the admin dashboard stays within its query budget', function () {
     expect($queries)->toBeLessThan(20);
 });
 
-test('the quick access leads to the users instead of repeating the groups', function () {
-    $html = Livewire::actingAs($this->admin)
-        ->test('pages::admin.dashboard')
-        ->html();
+test('each running group gets a row that leads to its analytics', function () {
+    $running = Team::factory()->create(['name' => 'Lehrjahr 3']);
+    Team::factory()->archived()->create(['name' => 'Lehrjahr 1']);
+    User::factory()->apprentice($running)->create();
 
-    // Die Gruppen haben ihre eigene Schaltfläche über der Schnellwahl; ein
-    // zweiter Weg dorthin wäre nur Rauschen.
-    expect($html)->toContain(route('admin.users.index'))
-        ->and(substr_count($html, route('admin.groups.index')))->toBe(1);
+    Livewire::actingAs($this->admin)
+        ->test('pages::admin.dashboard')
+        ->assertSeeHtml('href="'.route('admin.groups.analytics', $running).'"')
+        ->assertSee('Lehrjahr 3')
+        ->assertDontSee('Lehrjahr 1');
+});
+
+test('with nothing to do the dashboard says so', function () {
+    Livewire::actingAs($this->admin)
+        ->test('pages::admin.dashboard')
+        ->assertSeeHtml('data-test="todos-done"');
+});
+
+test('the to-do list names what needs attention and links to where it is fixed', function () {
+    $this->travelTo(now()->setTime(9, 0));
+
+    $group = Team::factory()->create(['name' => 'Lehrjahr 4']);
+    $orphan = LearningPath::factory()->published()->verified()->create(['title' => 'Ohne Gruppe']);
+    $unverified = LearningPath::factory()->published()->create(['title' => 'Nicht geprüft']);
+    $unverified->teams()->attach($group);
+    $quiz = Quiz::factory()->published()->create(['title' => 'Freies Quiz']);
+    ProblemReport::factory()->create();
+    TeamInvitation::factory()->for($group)->expiresIn(2)->create();
+    TeamInvitation::factory()->for($group)->create(['expires_at' => now()->subDays(3)]);
+
+    Livewire::actingAs($this->admin)
+        ->test('pages::admin.dashboard')
+        ->assertDontSeeHtml('data-test="todos-done"')
+        ->assertSeeHtml('data-test="todo-reports"')
+        ->assertSeeHtml('href="'.route('admin.learning-paths.index', ['reports' => 1]).'"')
+        ->assertSeeHtml('href="'.route('admin.learning-paths.edit', ['learningPath' => $orphan, 'tab' => 'groups']).'"')
+        ->assertSeeHtml('href="'.route('admin.learning-paths.review', ['learningPath' => $unverified]).'"')
+        ->assertSeeHtml('href="'.route('admin.quizzes.edit', ['quiz' => $quiz, 'tab' => 'groups']).'"')
+        ->assertSeeHtml('data-test="todo-invitations-expiring"')
+        ->assertSeeHtml('data-test="todo-invitations-expired"')
+        ->assertSee('Lehrjahr 4: 1');
+});
+
+test('an expired invitation drops off once the person is invited again', function () {
+    $group = Team::factory()->create();
+    TeamInvitation::factory()->for($group)->create(['email' => 'anna@example.com', 'expires_at' => now()->subDays(3)]);
+    TeamInvitation::factory()->for($group)->expiresIn(10)->create(['email' => 'anna@example.com']);
+
+    Livewire::actingAs($this->admin)
+        ->test('pages::admin.dashboard')
+        ->assertDontSeeHtml('data-test="todo-invitations-expired"');
+});
+
+test('a path changed since its verification shows up as a to-do', function () {
+    $path = LearningPath::factory()->published()->verified()->create(['verified_at' => now()->subDay()]);
+    $path->teams()->attach(Team::factory()->create());
+    Lesson::factory()->for($path)->create();
+
+    Livewire::actingAs($this->admin)
+        ->test('pages::admin.dashboard')
+        ->assertSeeHtml('data-test="todo-paths-changed"');
+});
+
+test('a trainer sees only the to-dos of their own groups and none of the content ones', function () {
+    $own = Team::factory()->create(['name' => 'Eigene Gruppe']);
+    $trainer = User::factory()->trainer($own)->create();
+    $foreign = Team::factory()->create(['name' => 'Fremde Gruppe']);
+
+    LearningPath::factory()->published()->verified()->create();
+    ProblemReport::factory()->create();
+    TeamInvitation::factory()->for($own)->expiresIn(1)->create();
+    TeamInvitation::factory()->for($foreign)->expiresIn(1)->create();
+
+    Livewire::actingAs($trainer)
+        ->test('pages::admin.dashboard')
+        ->assertDontSeeHtml('data-test="todo-reports"')
+        ->assertDontSeeHtml('data-test="todo-paths-without-group"')
+        ->assertSee('Eigene Gruppe: 1')
+        ->assertDontSee('Fremde Gruppe');
 });
