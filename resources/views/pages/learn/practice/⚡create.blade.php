@@ -2,6 +2,7 @@
 
 use App\Actions\Learning\BuildPracticeQuiz;
 use App\Enums\QuizKind;
+use App\Exceptions\OpenPracticeRoundChangedException;
 use App\Models\LearningPath;
 use App\Models\Quiz;
 use App\Models\QuizAttempt;
@@ -249,9 +250,10 @@ new class extends Component {
     /**
      * Auswahl ziehen und direkt in die Quiz-Durchführung springen.
      *
-     * @param  bool  $discardOpenRound  eine offene Runde ohne Rückfrage verwerfen (#67)
+     * @param  int|null  $discardAttemptId  die offene Runde aus der Rückfrage, deren
+     *                                      Verwerfen bestätigt wurde (#67, #98)
      */
-    public function startPractice(BuildPracticeQuiz $buildPracticeQuiz, bool $discardOpenRound = false): void
+    public function startPractice(BuildPracticeQuiz $buildPracticeQuiz, ?int $discardAttemptId = null): void
     {
         $this->validate([
             'selectedPathIds' => ['required', 'array', 'min:1'],
@@ -265,20 +267,34 @@ new class extends Component {
             return;
         }
 
-        if (! $discardOpenRound && $buildPracticeQuiz->openRound(Auth::user()) !== null) {
-            $this->askingAboutOpenRound = true;
-            $this->modal('open-practice-round')->show();
+        if ($discardAttemptId === null && $buildPracticeQuiz->openRound(Auth::user()) !== null) {
+            $this->askAboutOpenRound();
 
             return;
         }
 
-        $quiz = $buildPracticeQuiz->handle(
-            Auth::user(),
-            $this->normalisedPathIds(),
-            $this->questionCount,
-        );
+        try {
+            $quiz = $buildPracticeQuiz->handle(
+                Auth::user(),
+                $this->normalisedPathIds(),
+                $this->questionCount,
+                discardAttemptId: $discardAttemptId,
+            );
+        } catch (OpenPracticeRoundChangedException) {
+            // Inzwischen ist eine andere Runde offen: erneut fragen, nicht verwerfen.
+            $this->askAboutOpenRound();
+
+            return;
+        }
 
         $this->redirectRoute('learn.quizzes.show', ['quiz' => $quiz], navigate: true);
+    }
+
+    protected function askAboutOpenRound(): void
+    {
+        $this->askingAboutOpenRound = true;
+        unset($this->openRound);
+        $this->modal('open-practice-round')->show();
     }
 
     /** Die offene Runde für die Rückfrage; ohne Rückfrage wird nichts abgefragt. */
@@ -528,6 +544,6 @@ new class extends Component {
 
     <x-learn.open-round-modal
         :round="$this->openRound"
-        discard-action="startPractice(true)"
+        :discard-action="'startPractice('.(int) $this->openRound?->id.')'"
     />
 </section>
