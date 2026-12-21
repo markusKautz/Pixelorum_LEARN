@@ -73,7 +73,7 @@ new class extends Component {
         if ($this->openAttempt !== null) {
             // Erst die Reihenfolge, dann der Index: firstUnansweredIndex()
             // zählt über die Fragen *in dieser* Reihenfolge.
-            $this->questionOrder = $this->openAttempt->question_order ?? [];
+            $this->questionOrder = $this->openAttemptOrder();
             $this->index = $this->firstUnansweredIndex();
         }
     }
@@ -91,8 +91,12 @@ new class extends Component {
 
         // Die Reihenfolge steht ab hier fest — auch bevor der Versuch existiert.
         // Ein offener Versuch geht vor: Er kann seit dem Laden der Seite in
-        // einem anderen Tab entstanden oder abgeschlossen worden sein.
-        $this->questionOrder = $this->openAttempt?->question_order ?? $this->resolveQuestionOrder();
+        // einem anderen Tab entstanden oder abgeschlossen worden sein. Er
+        // behält seine Regel, auch ohne Liste: Die Mischoption zählt nur für
+        // einen neuen Versuch (#97).
+        $this->questionOrder = $this->openAttempt !== null
+            ? $this->openAttemptOrder()
+            : $this->resolveQuestionOrder();
 
         unset($this->questions, $this->currentQuestion);
 
@@ -164,9 +168,13 @@ new class extends Component {
      */
     protected function adoptOpenAttemptOrder(): bool
     {
-        $order = $this->openAttempt?->question_order;
+        if ($this->openAttempt === null) {
+            return false;
+        }
 
-        if ($order === null || $order === $this->questionOrder) {
+        $order = $this->openAttemptOrder();
+
+        if ($order === $this->questionOrder) {
             return false;
         }
 
@@ -178,6 +186,18 @@ new class extends Component {
         $this->syncSelection();
 
         return true;
+    }
+
+    /**
+     * Die Reihenfolge des offenen Versuchs. Ein Versuch ohne gespeicherte
+     * Liste folgt der aktuellen Quizzuordnung; so wertet ihn auch
+     * FinalizeAttempt (#97).
+     *
+     * @return array<int, int>
+     */
+    protected function openAttemptOrder(): array
+    {
+        return $this->openAttempt?->question_order ?? [];
     }
 
     /**
