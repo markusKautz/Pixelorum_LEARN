@@ -54,7 +54,7 @@ new class extends Component {
      * Was gerade zu tun ist, jeweils mit dem Ort, an dem man es erledigt.
      * Alles wird aus vorhandenen Daten berechnet; das Dashboard erfasst nichts.
      *
-     * @return list<array{key: string, icon: string, title: string, items: list<array{label: string, url: string}>, more: int}>
+     * @return list<array{key: string, icon: string, title: string, items: list<array{label: string, url: string}>, more: int, moreUrl: string|null}>
      */
     #[Computed]
     public function todos(): array
@@ -142,9 +142,9 @@ new class extends Component {
 
     /**
      * @param  list<array{label: string, url: string}>  $items
-     * @return array{key: string, icon: string, title: string, items: list<array{label: string, url: string}>, more: int}
+     * @return array{key: string, icon: string, title: string, items: list<array{label: string, url: string}>, more: int, moreUrl: string|null}
      */
-    private function todo(string $key, string $icon, string $title, array $items): array
+    private function todo(string $key, string $icon, string $title, array $items, ?string $moreUrl = null): array
     {
         return [
             'key' => $key,
@@ -152,6 +152,7 @@ new class extends Component {
             'title' => $title,
             'items' => array_slice($items, 0, self::ITEMS_SHOWN),
             'more' => max(0, count($items) - self::ITEMS_SHOWN),
+            'moreUrl' => $moreUrl,
         ];
     }
 
@@ -159,7 +160,7 @@ new class extends Component {
      * Meldungen zu Fragen ohne Lernpfad, etwa aus freien Quizzen. Sie stehen in
      * keiner Pfadliste und werden an der Frage bearbeitet (#99).
      *
-     * @param  list<array{key: string, icon: string, title: string, items: list<array{label: string, url: string}>, more: int}>  $todos
+     * @param  list<array{key: string, icon: string, title: string, items: list<array{label: string, url: string}>, more: int, moreUrl: string|null}>  $todos
      */
     private function addQuestionReportsTodo(array &$todos): void
     {
@@ -178,11 +179,13 @@ new class extends Component {
             $reports->unique('question_id')->map(fn (ProblemReport $report): array => [
                 'label' => Str::limit($report->question->prompt, 80),
                 'url' => route('admin.questions.edit', ['question' => $report->question]),
-            ])->values()->all());
+            ])->values()->all(),
+            // Die Fragenliste zeigt dann alle Fragen mit offenen Meldungen (#104).
+            route('admin.questions.index', ['reports' => 1]));
     }
 
     /**
-     * @param  list<array{key: string, icon: string, title: string, items: list<array{label: string, url: string}>, more: int}>  $todos
+     * @param  list<array{key: string, icon: string, title: string, items: list<array{label: string, url: string}>, more: int, moreUrl: string|null}>  $todos
      * @param  Collection<int, LearningPath>  $paths
      * @param  Closure(LearningPath): string  $url
      */
@@ -293,7 +296,13 @@ new class extends Component {
                         </li>
                     @endforeach
                     @if ($todo['more'] > 0)
-                        <li class="text-zinc-500 dark:text-zinc-400">{{ __('and :count more', ['count' => $todo['more']]) }}</li>
+                        <li class="text-zinc-500 dark:text-zinc-400">
+                            @if ($todo['moreUrl'] !== null)
+                                <a href="{{ $todo['moreUrl'] }}" wire:navigate class="underline decoration-zinc-300 underline-offset-2 hover:decoration-zinc-700 dark:decoration-zinc-600 dark:hover:decoration-zinc-200">{{ __('and :count more', ['count' => $todo['more']]) }}</a>
+                            @else
+                                {{ __('and :count more', ['count' => $todo['more']]) }}
+                            @endif
+                        </li>
                     @endif
                 </ul>
             </flux:card>

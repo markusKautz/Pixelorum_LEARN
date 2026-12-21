@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
 
@@ -23,7 +24,8 @@ new class extends Component {
 
     public string $search = '';
 
-    /** Nur Fragen mit offenen Meldungen (#24). */
+    /** Nur Fragen mit offenen Meldungen (#24); als Parameter verlinkbar vom Dashboard (#104). */
+    #[Url(as: 'reports', except: false)]
     public bool $withOpenReports = false;
 
     public string $sortBy = 'id';
