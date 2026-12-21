@@ -101,7 +101,8 @@ Route::prefix('admin')
         Route::get('learning-paths/{learningPath}/export.json', ExportLearningPathController::class)
             ->name('learning-paths.export');
 
-        Route::livewire('learning-paths/{learningPath}/lessons/{lesson}', 'pages::admin.lessons.edit')
+        Route::livewire('learning-paths/{learningPath}/lessons/{lesson}/{tab?}', 'pages::admin.lessons.edit')
+            ->whereIn('tab', ['details'])
             ->name('lessons.edit')
             ->scopeBindings();
 

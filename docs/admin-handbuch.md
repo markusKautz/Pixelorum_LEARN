@@ -153,7 +153,12 @@ Sichtbar schalten, Exportieren und Aktualisierung hochladen.
   Zwischen-Checks einer gelöschten Lektion wandern in den Fragen-Pool des Pfades.
 - **Blöcke** einer Lektion („Blöcke bearbeiten“): Markdown-Text, Callout, Aufgabe
   zum Aufklappen, Code, Diagramm (Mermaid), Bild oder Video, Glossar,
-  Abschnittstrenner. Bilder lädst du im Blockformular hoch.
+  Abschnittstrenner. Im Reiter „Inhalt“ stehen die Blöcke so, wie Teilnehmer_innen
+  sie sehen; „Bearbeiten“ öffnet das Formular eines Blocks, „Block speichern“
+  schließt es wieder. Es ist immer nur ein Formular offen, und vor dem Wechsel
+  fragt die Seite, ob ungespeicherte Änderungen verworfen werden sollen. Titel und
+  Quellenbelege der Lektion stehen im Reiter „Details“. Bilder lädst du im
+  Blockformular hoch.
 - **Quellenbelege** je Lektion und je Frage: Quelle und genau eine Fundstelle.
 - **Gruppen:** Einen sichtbaren Pfad sehen nur die zugewiesenen Gruppen; ohne
   Zuweisung sieht ihn niemand. Im Reiter „Gruppen“ weist du einzelne Gruppen mit „Zuweisen“ zu und nimmst

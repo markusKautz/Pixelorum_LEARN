@@ -10,6 +10,7 @@ use Flux\Flux;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Component;
 
@@ -22,6 +23,17 @@ new class extends Component {
 
     public SourceReferenceForm $sourceReference;
 
+    /** Der offene Reiter; die Route lässt nur content und details zu. */
+    #[Locked]
+    public string $tab = 'content';
+
+    /**
+     * Der Block, dessen Formular offen ist. Alle anderen stehen als Vorschau
+     * da, so wie Teilnehmer_innen die Lektion sehen.
+     */
+    #[Locked]
+    public ?int $editingBlockId = null;
+
     /**
      * @return array<string, array<int, string>>
      */
@@ -32,10 +44,11 @@ new class extends Component {
         ];
     }
 
-    public function mount(LearningPath $learningPath, Lesson $lesson): void
+    public function mount(LearningPath $learningPath, Lesson $lesson, string $tab = 'content'): void
     {
         $this->learningPath = $learningPath;
         $this->lesson = $lesson;
+        $this->tab = $tab;
         $this->title = $lesson->title;
 
         $this->sourceReference->fillFromReferences($lesson->source_reference);
@@ -79,6 +92,23 @@ new class extends Component {
     }
 
     /**
+     * Das Formular eines Blocks öffnen; ein anderes offenes schließt sich.
+     * Ob ungespeicherte Änderungen verworfen werden dürfen, fragt die Seite
+     * vorher im Browser.
+     */
+    public function editBlock(int $blockId): void
+    {
+        Gate::authorize('update', $this->learningPath);
+
+        $this->editingBlockId = $this->lesson->blocks()->findOrFail($blockId)->id;
+    }
+
+    public function closeBlock(): void
+    {
+        $this->editingBlockId = null;
+    }
+
+    /**
      * Einen neuen Block anlegen und direkt an Index $position einsortieren.
      * Insert = anlegen (am Ende) + ReorderToPosition — derselbe eine Pfad wie
      * Drag&Drop, daher keine parallele Positions-Arithmetik.
@@ -111,6 +141,9 @@ new class extends Component {
 
         unset($this->blocks);
 
+        // Ein neuer Block ist leer: sein Formular öffnet sich gleich.
+        $this->editingBlockId = $block->id;
+
         Flux::toast(variant: 'success', text: __('Block added. Fill it in and save it.'));
 
         return $block;
@@ -135,6 +168,10 @@ new class extends Component {
 
         $block->delete();
 
+        if ($this->editingBlockId === $blockId) {
+            $this->editingBlockId = null;
+        }
+
         $this->modal("delete-block-{$blockId}")->close();
 
         unset($this->blocks);
@@ -142,9 +179,14 @@ new class extends Component {
         Flux::toast(variant: 'success', text: __('Block deleted.'));
     }
 
+    /**
+     * Gespeichert: das Formular schließt sich, die Vorschau zeigt den neuen Stand.
+     */
     #[On('block-saved')]
     public function refreshBlocks(): void
     {
+        $this->editingBlockId = null;
+
         unset($this->blocks);
     }
 
@@ -213,10 +255,11 @@ new class extends Component {
     <div class="flex flex-wrap items-start justify-between gap-3">
         <div>
             <flux:heading size="xl">{{ $lesson->title }}</flux:heading>
-            <flux:subheading>{{ __('Edit the lesson details and its content blocks.') }}</flux:subheading>
         </div>
 
-        {{-- Alle Meldungen der Lektion, gruppiert nach Block (#24, M12). --}}
+        {{-- Alle Meldungen der Lektion, gruppiert nach Block (#24, M12); das
+             Flyout gehört zu den Blöcken, also nur auf dem Reiter „Inhalt“. --}}
+        @if ($tab === 'content')
         @php($openReports = $this->blocks->sum('open_reports_count'))
         <flux:button
             size="sm"
@@ -226,21 +269,40 @@ new class extends Component {
         >
             {{ __('Reports (:count)', ['count' => $openReports]) }}
         </flux:button>
+        @endif
     </div>
 
-    <form wire:submit="saveDetails" class="space-y-6 rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-900">
+    {{-- Dieselben Reiter wie bei Lernpfaden und Quizzen. --}}
+    <div class="overflow-x-auto border-b border-zinc-200 dark:border-zinc-700">
+        <flux:navbar aria-label="{{ __('Lesson') }}" data-test="lesson-tabs">
+            <flux:navbar.item icon="rectangle-stack" :href="route('admin.lessons.edit', ['learningPath' => $learningPath, 'lesson' => $lesson])" :current="$tab === 'content'" :badge="$this->blocks->count()" wire:navigate>{{ __('Lesson content') }}</flux:navbar.item>
+            <flux:navbar.item icon="document-text" :href="route('admin.lessons.edit', ['learningPath' => $learningPath, 'lesson' => $lesson, 'tab' => 'details'])" :current="$tab === 'details'" wire:navigate>{{ __('Details') }}</flux:navbar.item>
+        </flux:navbar>
+    </div>
+
+    @if ($tab === 'details')
+    <form wire:submit="saveDetails" class="space-y-6" data-test="lesson-details-form">
         <flux:input wire:model="title" :label="__('Title')" data-test="lesson-title-input" />
 
         @include('partials.admin.source-reference-fields')
 
         <flux:button variant="primary" type="submit" data-test="lesson-details-save">{{ __('Save') }}</flux:button>
     </form>
-
-    <div class="space-y-4">
-        <div>
-            <flux:heading size="lg">{{ __('Content blocks') }}</flux:heading>
-            <flux:subheading>{{ __('The blocks of this lesson in reading order.') }}</flux:subheading>
-        </div>
+    @else
+    {{--
+        Ungespeicherte Änderungen: das offene Block-Formular markiert sich mit
+        data-block-dirty, und vor dem Wechsel fragt die Seite nach.
+    --}}
+    <div
+        class="space-y-4"
+        x-data="{
+            leave(then) {
+                if (document.querySelector('[data-block-dirty]') && ! confirm(@js(__('Discard the unsaved changes of the open block?')))) { return }
+                then()
+            },
+        }"
+    >
+        <flux:subheading>{{ __('The blocks of this lesson in reading order, as apprentices see them.') }}</flux:subheading>
 
         @if ($this->blocks->isNotEmpty())
             {{-- Einfügen ganz oben (Index 0). Der count im wire:key sorgt dafür,
@@ -292,15 +354,35 @@ new class extends Component {
                             @endunless
                         </div>
 
-                        <flux:modal.trigger :name="'delete-block-'.$block->id">
-                            <flux:tooltip :content="__('Delete block')">
-                                <flux:button variant="ghost" size="sm" icon="trash" data-test="block-delete-button" />
-                            </flux:tooltip>
-                        </flux:modal.trigger>
+                        <div class="flex items-center gap-1">
+                            @if ($editingBlockId === $block->id)
+                                <flux:button variant="ghost" size="sm" icon="x-mark" x-on:click="leave(() => $wire.closeBlock())" data-test="block-close-button">
+                                    {{ __('Close') }}
+                                </flux:button>
+                            @else
+                                <flux:button variant="ghost" size="sm" icon="pencil-square" x-on:click="leave(() => $wire.editBlock({{ $block->id }}))" data-test="block-edit-button">
+                                    {{ __('Edit') }}
+                                </flux:button>
+                            @endif
+
+                            <flux:modal.trigger :name="'delete-block-'.$block->id">
+                                <flux:tooltip :content="__('Delete block')">
+                                    <flux:button variant="ghost" size="sm" icon="trash" data-test="block-delete-button" />
+                                </flux:tooltip>
+                            </flux:modal.trigger>
+                        </div>
                     </div>
 
                     <div class="p-4">
-                        <livewire:admin.lesson-block-form :block="$block" :key="'block-form-'.$block->id" />
+                        @if ($editingBlockId === $block->id)
+                            <livewire:admin.lesson-block-form :block="$block" :key="'block-form-'.$block->id" />
+                        @elseif ($block->isComplete())
+                            <div data-test="block-view">
+                                <x-lesson.block :block="$block" />
+                            </div>
+                        @else
+                            <flux:text class="text-sm italic" data-test="block-view-empty">{{ __('Not filled in yet. Open it with “Edit”.') }}</flux:text>
+                        @endif
                     </div>
 
                     @unless ($loop->last)
@@ -374,4 +456,5 @@ new class extends Component {
     @endforeach
 
     <livewire:admin.problem-reports :lesson="$lesson" />
+    @endif
 </section>
