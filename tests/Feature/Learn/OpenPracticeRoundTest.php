@@ -218,3 +218,37 @@ test('starting without a confirmation never discards a round', function () {
         ->and($open->responses()->count())->toBe(1)
         ->and($open->quiz->questions()->pluck('questions.id')->all())->toBe($questions);
 });
+
+/*
+ * #103: Zwischen neuer Auswahl und erster Antwort gibt es keinen offenen
+ * Versuch. Eine Antwort aus einer alten Ansicht darf die verworfene Runde
+ * dann nicht wieder anlegen.
+ */
+
+test('a late answer from a discarded round does not bring it back', function () {
+    $quiz = app(BuildPracticeQuiz::class)->handle($this->learner, [$this->first->id], 3);
+    $stale = Livewire::actingAs($this->learner)->test('pages::learn.quizzes.show', ['quiz' => $quiz])->call('start');
+    $answer = fn () => $stale->set('selection', [$stale->instance()->currentQuestion->options->firstWhere('is_correct', true)->id])->call('submitAnswer');
+
+    $answer();
+    $stale->call('next');
+
+    $open = QuizAttempt::whereNull('completed_at')->sole();
+    app(BuildPracticeQuiz::class)->handle($this->learner, [$this->second->id], 3, discardAttemptId: $open->id);
+
+    $answer();
+
+    expect(QuizAttempt::count())->toBe(0)
+        ->and(QuestionResponse::count())->toBe(0)
+        ->and($stale->instance()->currentQuestion->learning_path_id)->toBe($this->second->id)
+        ->and(roundStartsWithPath($this->learner, $quiz))->toBe($this->second->id);
+});
+
+test('a running round with its own list can still be resumed', function () {
+    $open = leaveRoundOpen($this->learner, $this->first);
+
+    $page = Livewire::actingAs($this->learner)->test('pages::learn.quizzes.show', ['quiz' => $open->quiz])->call('start');
+    $page->set('selection', [$page->instance()->currentQuestion->options->first()->id])->call('submitAnswer');
+
+    expect($open->responses()->count())->toBe(2);
+});

@@ -71,6 +71,10 @@ class BuildPracticeQuiz
         return DB::transaction(function () use ($learner, $questionIds, $discardAttemptId): Quiz {
             $quiz = $this->practiceQuizOf($learner);
 
+            // Dieselbe Sperre wie beim Anlegen eines Versuchs in RecordAnswer:
+            // Auswahlwechsel und erste Antwort laufen nicht verschränkt (#103).
+            Quiz::query()->whereKey($quiz->id)->lockForUpdate()->first();
+
             // Einen laufenden Versuch gibt es höchstens einmal; seine Antworten
             // nimmt der Fremdschlüssel mit.
             $open = $quiz->attempts()->where('user_id', $learner->id)->whereNull('completed_at')->lockForUpdate()->first();
