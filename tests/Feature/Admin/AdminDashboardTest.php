@@ -209,6 +209,7 @@ test('the to-do list names what needs attention and links to where it is fixed',
     $this->travelTo(now()->setTime(9, 0));
 
     $group = Team::factory()->create(['name' => 'Lehrjahr 4']);
+    // Alltäglich und deshalb bewusst keine Aufgaben: Pfade und freie Quizze ohne Gruppe.
     $orphan = LearningPath::factory()->published()->verified()->create(['title' => 'Ohne Gruppe']);
     $unverified = LearningPath::factory()->published()->create(['title' => 'Nicht geprüft']);
     $unverified->teams()->attach($group);
@@ -222,9 +223,9 @@ test('the to-do list names what needs attention and links to where it is fixed',
         ->assertDontSeeHtml('data-test="todos-done"')
         ->assertSeeHtml('data-test="todo-reports"')
         ->assertSeeHtml('href="'.route('admin.learning-paths.index', ['reports' => 1]).'"')
-        ->assertSeeHtml('href="'.route('admin.learning-paths.edit', ['learningPath' => $orphan, 'tab' => 'groups']).'"')
+        ->assertDontSeeHtml('href="'.route('admin.learning-paths.edit', ['learningPath' => $orphan, 'tab' => 'groups']).'"')
         ->assertSeeHtml('href="'.route('admin.learning-paths.review', ['learningPath' => $unverified]).'"')
-        ->assertSeeHtml('href="'.route('admin.quizzes.edit', ['quiz' => $quiz, 'tab' => 'groups']).'"')
+        ->assertDontSeeHtml('href="'.route('admin.quizzes.edit', ['quiz' => $quiz, 'tab' => 'groups']).'"')
         ->assertSeeHtml('data-test="todo-invitations-expiring"')
         ->assertSeeHtml('data-test="todo-invitations-expired"')
         ->assertSee('Lehrjahr 4: 1');
@@ -263,7 +264,7 @@ test('a trainer sees only the to-dos of their own groups and none of the content
     Livewire::actingAs($trainer)
         ->test('pages::admin.dashboard')
         ->assertDontSeeHtml('data-test="todo-reports"')
-        ->assertDontSeeHtml('data-test="todo-paths-without-group"')
+        ->assertDontSeeHtml('data-test="todo-paths-changed"')
         ->assertSee('Eigene Gruppe: 1')
         ->assertDontSee('Fremde Gruppe');
 });

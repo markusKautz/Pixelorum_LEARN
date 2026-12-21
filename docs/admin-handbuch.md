@@ -284,9 +284,8 @@ deiner Quizliste; ihre Antworten fließen aber in die Auswertung der Schwachstel
 ## Auswertung
 
 - **Dashboard:** oben die Zahl der Teilnehmer_innen, die in den letzten sieben Tagen
-  aktiv waren. Darunter **„Zu erledigen“**: offene Meldungen, sichtbare Lernpfade ohne
-  Gruppe, sichtbare, aber nicht freigegebene oder seit der Freigabe geänderte Pfade,
-  sichtbare freie Quizze ohne Gruppe, Einladungen, die in drei Tagen ablaufen oder in
+  aktiv waren. Darunter **„Zu erledigen“**: offene Meldungen, sichtbare, aber nicht
+  freigegebene oder seit der Freigabe geänderte Pfade, Einladungen, die in drei Tagen ablaufen oder in
   den letzten 14 Tagen ohne Beitritt abgelaufen sind (eine neue Einladung derselben
   Adresse erledigt das), und inaktive Teilnehmer_innen je Gruppe. Jeder Eintrag führt
   dorthin, wo du ihn erledigst. Trainer_innen sehen nur die Einladungen und Inaktiven
