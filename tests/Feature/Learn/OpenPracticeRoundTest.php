@@ -252,3 +252,56 @@ test('a running round with its own list can still be resumed', function () {
 
     expect($open->responses()->count())->toBe(2);
 });
+
+/*
+ * #107: Eine neue Runde mit denselben Fragen ist trotzdem eine andere Runde.
+ * Die alte Ansicht speichert nichts mehr hinein.
+ */
+
+/**
+ * Eine Ansicht der Runde aus diesem Pfad, mit beantworteter erster Frage.
+ *
+ * @return array{0: Testable, 1: Closure(): Testable} die Ansicht und „richtig antworten“
+ */
+function staleRoundView(User $learner, LearningPath $path): array
+{
+    $quiz = app(BuildPracticeQuiz::class)->handle($learner, [$path->id], 3);
+    $view = Livewire::actingAs($learner)->test('pages::learn.quizzes.show', ['quiz' => $quiz])->call('start');
+    $answer = fn (): Testable => $view->set('selection', [$view->instance()->currentQuestion->options->firstWhere('is_correct', true)->id])->call('submitAnswer');
+
+    $answer();
+    $view->call('next');
+
+    return [$view, $answer];
+}
+
+test('a late answer does not count for a new round with the same questions', function () {
+    [$stale, $answer] = staleRoundView($this->learner, $this->first);
+    $open = QuizAttempt::whereNull('completed_at')->sole();
+
+    chooseRound($this->learner, $this->first)
+        ->call('startPractice')
+        ->call('startPractice', $open->id);
+
+    $answer();
+
+    expect(QuizAttempt::count())->toBe(0)
+        ->and(QuestionResponse::count())->toBe(0)
+        ->and($stale->get('attemptId'))->toBeNull()
+        ->and($stale->get('index'))->toBe(0);
+});
+
+test('a late answer adds nothing to a new round that is already answered', function () {
+    [$stale, $answer] = staleRoundView($this->learner, $this->first);
+    $open = QuizAttempt::whereNull('completed_at')->sole();
+
+    app(BuildPracticeQuiz::class)->handle($this->learner, [$this->first->id], 3, discardAttemptId: $open->id);
+    $next = leaveRoundOpen($this->learner, $this->first);
+
+    $answer();
+
+    expect(QuizAttempt::sole()->id)->toBe($next->id)
+        ->and($next->responses()->count())->toBe(1)
+        ->and($stale->get('attemptId'))->toBe($next->id)
+        ->and($stale->get('questionOrder'))->toBe($next->question_order);
+});
