@@ -32,4 +32,15 @@ return [
 
     'source_url' => env('LAPP_SOURCE_URL', 'https://github.com/markusKautz/Pixelorum_LEARN'),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Licence URL
+    |--------------------------------------------------------------------------
+    |
+    | Der Lizenztext zum Quelltext oben, verlinkt auf der Seite „Über“.
+    |
+    */
+
+    'license_url' => env('LAPP_LICENSE_URL', 'https://github.com/markusKautz/Pixelorum_LEARN/blob/main/LICENSE'),
+
 ];
