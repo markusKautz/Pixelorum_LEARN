@@ -110,10 +110,13 @@ jobs:
           DB_PASSWORD: secret
         run: php artisan test
 
-      # Bewusst als letzter Schritt: ein neues Advisory in einer fremden
+      # Beide Audits bewusst nach den Tests: ein neues Advisory in einer fremden
       # Abhaengigkeit soll das Testergebnis nicht verdecken.
       # --locked prueft exakt den eingecheckten Stand der composer.lock.
       # --abandoned=report meldet verwaiste Pakete, bricht aber nicht ab --
       # das ist ein Wartungs-, kein Sicherheitsproblem.
-      - name: Audit Dependencies
+      - name: Audit Composer Dependencies
         run: composer audit --locked --abandoned=report
+
+      - name: Audit Node Dependencies
+        run: npm audit --package-lock-only
