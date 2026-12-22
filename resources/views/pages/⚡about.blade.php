@@ -3,8 +3,8 @@
 use Livewire\Component;
 
 /**
- * Seite „Über" (S6.5): Urheberbezeichnung nach § 19 UrhG, Lizenzhinweis und
- * Link zum Quelltext (§ 13 AGPL),
+ * Seite „Über" (S6.5): Urheberbezeichnung nach § 19 UrhG, Lizenzhinweis,
+ * Link zum Quelltext (§ 13 AGPL) und wer das Projekt betreut,
  * erreichbar über das Nutzermenü statt über einen Footer.
  */
 new class extends Component {
@@ -42,13 +42,25 @@ new class extends Component {
             <dt><flux:text class="text-sm">{{ __('Licence') }}</flux:text></dt>
             <dd>
                 <flux:heading>© 2026 Markus Kautz</flux:heading>
-                <flux:text>{{ __('Free software under the GNU Affero General Public License, version 3 or later.') }}</flux:text>
+                <flux:text>{{ __('Free software under the GNU Affero General Public License v3.0 or later (AGPL-3.0-or-later).') }}</flux:text>
+                <flux:text>{{ __('The names and logos of LEARN and Pixelorum are excluded from the licence.') }}</flux:text>
+                <flux:link href="{{ config('lapp.license_url') }}" external class="text-sm" data-test="about-license-link">{{ __('Licence text') }}</flux:link>
             </dd>
         </div>
 
         <div data-test="about-source">
             <dt><flux:text class="text-sm">{{ __('Source code') }}</flux:text></dt>
             <dd><flux:link href="{{ config('lapp.source_url') }}" external>{{ config('lapp.source_url') }}</flux:link></dd>
+        </div>
+
+        <div data-test="about-maintainer">
+            <dt><flux:text class="text-sm">{{ __('Maintained by') }}</flux:text></dt>
+            <dd class="space-y-2">
+                <flux:heading>Pixelorum Webentwicklung e.U.</flux:heading>
+                {{-- Schriftzug im Export fest dunkelgrau; die helle Datei tauscht nur diese Farbe (wie bei <x-app-wordmark>). --}}
+                <img src="{{ asset('images/logo-pixelorum.svg') }}" alt="Pixelorum Webentwicklung" class="h-12 w-auto dark:hidden" />
+                <img src="{{ asset('images/logo-pixelorum-dark.svg') }}" alt="Pixelorum Webentwicklung" class="hidden h-12 w-auto dark:block" />
+            </dd>
         </div>
     </dl>
 </section>

@@ -672,3 +672,17 @@ resulting work. Corresponding Source for a non-source form of such a
 combination shall include the source code for the parts of this Program
 used as well as that of the covered work, but need not include the
 source code of livewire/flux.
+
+                Additional terms under GNU AGPL version 3 section 7
+
+  The logo files public/images/logo-learn.svg,
+public/images/logo-learn-dark.svg, public/images/logo-pixelorum.svg and
+public/images/logo-pixelorum-dark.svg are not licensed under this
+License. All rights in the LEARN logo are reserved by Markus Kautz, all
+rights in the Pixelorum logo by Pixelorum Webentwicklung e.U.
+
+  Under section 7(e), this License grants no rights under trademark law
+to use the names "LEARN" and "Pixelorum" or these logos. Under section
+7(c), a modified version must not present itself as the original
+Program or as maintained by Pixelorum Webentwicklung e.U., and must
+replace these names and logos with its own.

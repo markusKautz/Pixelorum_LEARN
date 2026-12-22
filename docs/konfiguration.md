@@ -13,6 +13,7 @@ nur, was für LEARN selbst wichtig ist. Alles Weitere steht in der
 | `APP_LOCALE` | `en` | Auf `de` setzen. Die Übersetzungen liegen in `lang/de.json`, ohne den Wert erscheint die Oberfläche auf Englisch. |
 | `DB_CONNECTION` | `sqlite` | `pgsql` oder `sqlite`. MySQL und MariaDB werden nicht unterstützt, siehe README. |
 | `LAPP_SOURCE_URL` | dieses Repository | Adresse des Quelltexts, verlinkt auf der Seite „Über“. Wer eine geänderte Fassung betreibt, trägt hier deren Quelltext ein (AGPL § 13). |
+| `LAPP_LICENSE_URL` | `LICENSE` dieses Repositorys | Adresse des Lizenztexts, verlinkt auf der Seite „Über“. |
 | `FORTIFY_PASSKEYS` | `false` | Anmeldung mit Passkeys zuschalten. |
 | `PASSKEYS_USER_HANDLE_SECRET` | `APP_KEY` | Geheimnis für die Passkey-Kennungen. |
 | `FORTIFY_TWO_FACTOR` | `false` | Zwei-Faktor-Anmeldung mit App zuschalten. |

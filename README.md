@@ -284,6 +284,13 @@ LEARN ist freie Software unter der
 (AGPL-3.0-or-later). Wer eine geänderte Fassung im Netz betreibt, muss den
 Nutzenden den Quelltext dieser Fassung anbieten.
 
+Name und Logos sind von der Lizenz ausgenommen: Die Logo-Dateien
+`public/images/logo-learn*.svg` und `public/images/logo-pixelorum*.svg` stehen nicht
+unter der AGPL, und sie gewährt keine Rechte an den Namen „LEARN“ und „Pixelorum“.
+Eine geänderte Fassung tritt unter eigenem Namen und Logo auf und darf nicht den
+Eindruck erwecken, das Original zu sein oder von Pixelorum Webentwicklung e.U. betreut
+zu werden. Die Zusatzbedingungen nach § 7 AGPL stehen am Ende von `LICENSE`.
+
 LEARN setzt das Paket `livewire/flux` voraus. Es wird nicht mitgeliefert und steht
 nicht unter der AGPL; `LICENSE` enthält dafür eine Zusatzerlaubnis nach § 7 AGPL.
 

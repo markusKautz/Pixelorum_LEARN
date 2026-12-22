@@ -18,7 +18,12 @@ test('an apprentice sees the author and licence on the about page', function () 
         ->assertSee('soll beim Lernen unterstützen, nicht überwachen')
         ->assertSee('Entwickelt von Markus Kautz')
         ->assertSee('© 2026 Markus Kautz')
-        ->assertSee('Freie Software unter der GNU Affero General Public License, Version 3 oder später.');
+        ->assertSee('Freie Software unter der GNU Affero General Public License v3.0 oder später (AGPL-3.0-or-later).')
+        ->assertSee('href="'.config('lapp.license_url').'"', escape: false)
+        ->assertSee('Namen und Logos von LEARN und Pixelorum sind von der Lizenz ausgenommen.')
+        ->assertSee('Betreut von')
+        ->assertSee('Pixelorum Webentwicklung e.U.')
+        ->assertSee(asset('images/logo-pixelorum.svg'), escape: false);
 });
 
 test('the about page links to the source code of the installation', function () {
